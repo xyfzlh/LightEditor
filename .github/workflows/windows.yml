@@ -1,0 +1,44 @@
+name: Windows portable
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v0.0.1-demo']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify runtime
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+            winget install --id Microsoft.EdgeWebView2Runtime --exact --silent --accept-source-agreements --accept-package-agreements
+          }
+      - name: Compile and test startup
+        run: ./build.ps1 -Smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+  draft:
+    if: github.ref == 'refs/tags/v0.0.1-demo' && github.event_name == 'push'
+    needs: windows
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+          path: dist
+      - run: gh release create v0.0.1-demo dist/* --verify-tag --draft --prerelease --title "Light Editor 0.0.1 demo" --notes-file RELEASE.md
+        env:
+          GH_TOKEN: ${{ github.token }}
