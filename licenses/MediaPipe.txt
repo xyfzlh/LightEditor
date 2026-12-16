@@ -1,0 +1,7 @@
+ColorMatch Studio 0.7
+MediaPipe Tasks Vision, Google, Apache License 2.0, bundled unmodified (module, WASM loader, SIMD WASM).
+https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.22-rc.20250304.tgz
+https://github.com/google-ai-edge/mediapipe
+Selfie Multiclass segmentation model (Google). SHA-256 c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite
+https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
