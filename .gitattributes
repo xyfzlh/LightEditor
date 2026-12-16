@@ -1,0 +1,4 @@
+app/frontend.html -text
+models/*.bin binary
+*.cmd text eol=crlf
+*.cs text eol=crlf

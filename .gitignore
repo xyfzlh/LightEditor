@@ -1,0 +1,6 @@
+/cache/
+/dist/
+.vs/
+*.user
+*.pfx
+.env
