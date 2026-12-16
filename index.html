@@ -58,7 +58,7 @@
 <label for=waist253>上边界<output id=waist253V>48%</output></label><input type=range id=waist253 min=0 max=95 value=48>
 <label for=foot253>下边界<output id=foot253V>96%</output></label><input type=range id=foot253 min=5 max=100 value=96>
 <p>默认由模型识别裤子、半裙和腿部，连衣裙归入衣物。移动边界可切回手动范围。白色区域受下装材质影响。</p></details>
-<h3>灯具反光</h3><label>其他衣料<select id=fabric><option>自动估计</option><option>哑光布料</option><option>丝绸 / 缎面</option><option>亮皮</option></select></label>
+<h3>灯具反光</h3><label>其他衣料<select id=fabric><option>自动估计</option><option>哑光布料</option><option>丝绸 / 缎面</option><option>亮皮</option><option>金属饰面</option></select></label>
 <label for=gloss>材质高光<output id=glossOut>100%</output></label><input id=gloss type=range min=0 max=200 value=100>
 <p>仅作用于三维灯具。皮肤与头发单独计算，服装选项仅影响识别到的衣料。先调灯的亮度，再调反光。</p><h3>明暗层次</h3><div id=tone></div><h3>方向布光</h3><div id=light></div>
 <label>自然肤光<input type=checkbox checked id=natural191></label>
@@ -453,7 +453,12 @@ function prepare251(A,D){
 }
 function adjust251(A){
  const D=A?.depth16,q=D?.focus;if(!q)return;
- const z=val('depth251')/100,norm=val('normal251')/100,key=z+'-'+norm;
+ const z=val('depth251')/100,norm=val('normal251')/100,key=z+'-'+norm+'-'+quality27();
+ if(quality27()&&!q.refined){
+  q.refined={w:D.w,h:D.h,conf191:D.conf191,nx:q.nx.slice(),ny:q.ny.slice(),depth:q.depth};
+  refine27(q.refined,A)
+ }
+ const source=quality27()?q.refined:q;
  if(D.current===key)return;
  const boost=(z-1)*clip(.43/Math.max(.12,q.span),.48,1.7);
  for(let i=0;i<q.depth.length;i++){
@@ -462,11 +467,11 @@ function adjust251(A){
   const room=delta>0?1-p:p;
   const lift=boost*delta;
   D.depth[i]=p+m*(lift>=0?Math.min(lift,room*lift/(room+lift+1e-8)):-room*(-lift)/(room-lift+1e-8));
-  const a=q.nx[i],b=q.ny[i],gain=1+m*((norm-1)*D.conf191[0][i]+.24*boost);
+  const a=source.nx[i],b=source.ny[i],gain=1+m*((norm-1)*D.conf191[0][i]+.24*boost);
   const factor=gain/Math.sqrt(1+(gain*gain-1)*(a*a+b*b));
   D.nx[i]=a*factor;D.ny[i]=b*factor
  }
- D.current=key;D.angle=NaN
+ D.current=key;D.angle=NaN;D.z22=[blur(D.depth,D.w,D.h,1)]
 }
 
 function geometry16({w,h,z},A){
@@ -780,7 +785,13 @@ function cast11(P,l,X,Y,Z,mid,size,options){
  if(!density||gap<=0||dz<=gap)return 1;
  const f=clip(gap/dz*length,0,.97),dx=l.p[0]-X,dy=l.p[1]-Y;
  const {w,h,layers}=P,M=Math.max(w,h);
- const x=(w-1+(X+dx*f)*M)/2,y=(h-1-(Y+dy*f)*M)/2;
+ let x=(w-1+(X+dx*f)*M)/2,y=(h-1-(Y+dy*f)*M)/2;
+ if(P.depth27&&f>0){
+  const support=interpolate(layers,w,h,w,h,x,y,1);
+  const surface=(interpolate(P.depth27,P.dw,P.dh,w,h,x,y,0)-.5)*.56;
+  const step=clip((surface-mid)*length/dz,-.09,.09)*support;
+  x+=step*dx*M*.5;y-=step*dy*M*.5
+ }
  const radius=clip(.15+M*.5*size*f*soft,0,64);
  const level=Math.max(0,Math.ceil(Math.log2(radius))),r=2**level;
  const k=radius<=1?0:level,t=k?2*radius/r-1:radius;
@@ -788,7 +799,7 @@ function cast11(P,l,X,Y,Z,mid,size,options){
  const sample=j=>interpolate(layers,w,h,w,h,x,y,j);
  const coverage=border*((1-t)*sample(k)+t*sample(k+1));
  const distance=f*Math.sqrt(dx*dx+dy*dy);
- const near=contact*Math.exp(-distance*14)*border*sample(1);
+ const near=contact*Math.exp(-distance*14-gap*7)*border*sample(1);
  const amt=coverage*Math.exp(-fade*distance*2.8);
  return 1-density*smooth(0,.035,gap)*smooth(0,.07,dz-gap)*clip(amt+(1-amt)*near)
 }
@@ -801,7 +812,7 @@ function visibility(D,x,y,w,h,Z,dx,dy,dz,soft){
   const f=reach*(j/14)**1.6,u=x+dx*Math.max(w,h)*.5*f,v=y-dy*Math.max(w,h)*.5*f;
   if(u<0||v<0||u>=w||v>=h)break;
   const gap=(interpolate(D.z22,D.w,D.h,w,h,u,v,0)-.5)*.56-Z-dz*f;
-  const width=.014+soft*length*f*.48;
+  const width=.008+soft*length*f*.42;
   occlusion=Math.max(occlusion,smooth(.012,.012+width,gap));
   if(occlusion>=1)break
  }
@@ -830,7 +841,7 @@ function read24(A,w,h,x,y,kind){
  const tx=k=>A.texture?interpolate(A.texture,A.w,A.h,w,h,x,y,k):0;
  const X=tx(0),Y=tx(1),fold=tx(2),coherence=Math.hypot(X,Y);
  const satin=kind===0?clip(.14+.46*coherence+.35*fold):+(kind===2),patent=+(kind===3);
- return {X,Y,fold,skin,hair,cloth,other,satin,patent}
+ return {X,Y,fold,skin,hair,cloth,other,satin,patent,metal:kind===4?cloth:0}
 }
 function highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size){
  if(cos<=0)return 0;
@@ -841,7 +852,7 @@ function highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size){
  const area=Math.min(.24,.45*(size/r)**2);
  const lobe=(rough,stretch)=>{const q=rough+area;return rough/q*Math.exp(-slope*(1+axis*stretch)/q)};
  const detail=1+.46*m.fold;
- const fabric=m.patent?.76*lobe(.022,0):.034*lobe(.28,0)*(1-m.satin)+m.satin*.49*lobe(.064,.77);
+ const fabric=m.metal?.95*lobe(.018,0):m.patent?.76*lobe(.022,0):.034*lobe(.28,0)*(1-m.satin)+m.satin*.49*lobe(.064,.77);
  return smooth(0,.26,cos)*(.105*m.skin*lobe(.145,0)+detail*(m.hair*.31*lobe(.081,.85)+m.cloth*fabric)+.018*m.other*lobe(.19,0))
 }
 
@@ -1116,7 +1127,7 @@ function init253(){init254();
 function field(A,W,H){
  const active=lamps.filter(l=>l.on&&l.power);
  if(!active.length)return null;
- const res=draft25?88:(A.depth16?.focus?Math.min(896,Math.max(672,A.depth16.w,A.depth16.h)):518),cache=draft25?'quick25':'full25';
+ const res=draft25?96:!quality27()?Math.min(384,Math.max(120,W,H)):Math.min(Math.max(160,W,H),(A.depth16?.focus?Math.min(896,Math.max(672,A.depth16.w,A.depth16.h)):518)),cache=draft25?'quick25':'full25';
  const stationary=active.filter(l=>l!==lamps[selected]),moving=active.filter(l=>l===lamps[selected]);
  if(!stationary.length||!moving.length)return compute25(A,W,H,active,res,cache);
  const fixed=compute25(A,W,H,stationary,res,cache+'fixed'),one=compute25(A,W,H,moving,res,cache+'one');
@@ -1127,16 +1138,22 @@ function field(A,W,H){
 const calibration14=[[1.0016, 1.0798, 1.1299], [0.9868, 1.0564, 0.692], [0.9602, 1.0334, 0.58], [1.0505, 1.1326, 0.927], [1.1927, 0.9869, 1.1457], [1.38, 0.9856, 0.6155], [1.0626, 0.9801, 0.9668], [0.6585, 1.32, 1.2132]];
 function compute25(A,W,H,active,res,cache){
  if(!active.length)return null;
- const kind=$('fabric').selectedIndex,gloss=val('gloss')/100;
+ const high27=quality27()&&!draft25,kind=$('fabric').selectedIndex,gloss=val('gloss')/100;
  const hairGain=val('hair252')/100,hairBack=val('hairRim252')/100,dressBack=val('dressRim252')/100;
  const lower=A.lower,k253=$('lower253').selectedIndex||lower?.guess||2;
  const options11=shadows11(),P=pyramid11(A);
  const faceGain13=val("face13")/100||0;
- const key=JSON.stringify([faceGain13,options11,active,W,H,lower?.key,k253,kind,gloss,hairGain,hairBack,dressBack,A.depth16?.current]);if(A[cache]?.key===key)return A[cache];
+ const key=JSON.stringify([quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,kind,gloss,hairGain,hairBack,dressBack,A.depth16?.current]);if(A[cache]?.key===key)return A[cache];
  
+ if(P){P.depth27=high27?[A.depth16.depth]:null;P.dw=A.depth16.w;P.dh=A.depth16.h}
  const head18=subject18(A);const lights=active.map(l=>{
   const hard=l.hard21/100,scale=(defaults21[l.shade][0]+4)/(l.coverage21+4);
-  return {...fixture(l,A),scale,hard,soft21:.012+.84*(1-hard),radius21:.012+.87*(1-hard)**1.5}
+  const f=fixture(l,A),[rx,ry]=[[.05,.05],[.46,.60],[.045,.045],[.35,.35],[.62,.62],[.105,.65],[.26,.26],[.095,.095]][l.shade];
+  const size=.08+1.32*(1-hard),r0=Math.sqrt(rx*ry)*size;
+  const offsets=quality27()&&!draft25?[[.55,.32],[-.55,-.32],[.32,-.55],[-.32,.55]]:[[0,0]];
+  return {...f,rgb:f.rgb.map(linear27),scale,hard,soft21:.012+.84*(1-hard),radius21:r0,
+    samples:offsets.map(([a,b])=>f.p.map((p,c)=>p+size*(a*rx*f.right[c]+b*ry*f.up[c])))}
+
  }),scale=res/Math.max(W,H),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale)),D=A.depth16;
  if(D&&!D.z22)D.z22=[blur(D.depth,D.w,D.h,1)];
  const maps=Array.from({length:6},()=>new Float32Array(w*h));
@@ -1192,14 +1209,18 @@ function compute25(A,W,H,active,res,cache){
    let vis=1;
    if(D&&beam>.001){
     const bg=P?smooth(.14,.88,interpolate(A.maps,A.w,A.h,w,h,x,y,0)):0;
-    const self=bg<1&&!draft25?visibility(D,x,y,w,h,Z,dx,dy,dz,soft):1;
-    const cast=bg?cast11(P,l,X,Y,Z,(D.focus.mid-.5)*.56,size*wrap14,options11):1;
+    let self=0,cast=0;
+    for(const p of l.samples){
+     self+=bg<1&&!draft25?visibility(D,x,y,w,h,Z,p[0]-X,p[1]-Y,p[2]-Z,soft):1;
+     cast+=bg?cast11(P,{p},X,Y,Z,(D.focus.mid-.5)*.56,size*wrap14*(l.samples.length>1?.62:1),options11):1
+    }
+    self/=l.samples.length;cast/=l.samples.length;
     vis=1-clip((1-(self+(cast-self)*bg))*(.36+.94*l.hard));vis+=top18*.5*(1-vis)
    }
 
    const relief=D?conf*clip(m.skin+m.hair+m.cloth):0;
    const shaped=surface*(1+relief*.32*(surface-.52))*(1+face13*.94*facing)+face13*.09*facing;
-   const incidence=.035*l.power*beam/(s+size*size+.14);
+   const incidence=.028*l.power*beam/(s+size*size+.12);
    const rear=smooth(.015,.55,-l.p[2]/l.dist);
    const offset=Math.hypot(l.p[0],l.p[1])/l.dist;
    const aim=(ox*l.p[0]+oy*l.p[1])/(offset*l.dist+.0001);
@@ -1210,14 +1231,15 @@ function compute25(A,W,H,active,res,cache){
    const lowerRim=[1,1.2,.75,1.36,1.34,.63,.92,.72][k253];
    const rim=incidence*rear*wrap*(hairBack*m.hair*fiber*1.18+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*.78);
    const strength=incidence*hairMix*(shaped*vis+edge*(1-facing)*.65*(1-rear)*smooth(-.25,.52,(dx*nx+dy*ny)/r+.12));
-   const shine=gloss&&beam>.001?((1-lowerMix)*highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size)+lowerMix*lower253(m,nx,ny,nz,dx,dy,dz,r,cos,size,k253))*gloss:0;
+   const shine=high27?brdf27(m,nx,ny,nz,dx,dy,dz,r,cos,size,lowerMix,k253)*gloss:gloss&&beam>.001?((1-lowerMix)*highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size)+lowerMix*lower253(m,nx,ny,nz,dx,dy,dz,r,cos,size,k253))*gloss:0;
    for(let c=0;c<3;c++){
     const f=strength*l.rgb[c];
-    maps[c][i]+=f*((1-lowerMix)*(1-.12*m.skin-.14*m.cloth*m.patent)+lowerMix*[1,.94,1,.79,.85,.97,.92,.88][k253]);
+    maps[c][i]+=f*((1-lowerMix)*(1-.12*m.skin-.14*m.cloth*m.patent-.72*m.metal)+lowerMix*[1,.94,1,.79,.85,.97,.92,.88][k253]);
     maps[c+3][i]+=f*(shine*glint14+.19*top18)+rim*l.rgb[c]
    }
   }
  }
+ if(!draft25&&$('natural191').checked)scatter27(maps,A,w,h,res);
  return A[cache]={key,w,h,maps}
 }
 function estimate25(A,im){
@@ -1455,93 +1477,128 @@ function decomposeLight(im,maps){
   const shade=.48*Math.tanh((.74*a[i]+.26*fine[i]-ref)*1.65);
   gain[i]=Math.exp(-shade)
  }
- return [gain,spec]
+ const neural=gain.slice(),input=new Float32Array(5),out=[0];
+ for(let i=0;i<n;i++){
+  const ref=sums[key[i]]/counts[key[i]];
+  input[0]=log[i]-ref;input[1]=fine[i]-ref;input[2]=a[i]-ref;input[3]=Math.abs(log[i]-fine[i]);
+  input[4]=Math.max(Math.abs(u[i]),Math.abs(v[i]),Math.abs(u[i]-v[i]));
+  net27(nets27[1],input,out);
+  neural[i]=gain[i]**.42*Math.exp(-.58*.6*Math.tanh(out[0]/.6))
+ }
+ return [gain,spec,neural]
 }
 function intrinsicView(d,A,mode){
- const {data:p,width:w,height:h}=d;
+ const {data:p,width:w,height:h}=d,quality=quality27();
  for(let i=0,j=0;i<p.length;i+=4,j++){
-  const read=k=>interpolate(A.intrinsic,A.w,A.h,w,h,j%w,Math.floor(j/w),k),g=read(0),s=read(1);
+  const read=k=>interpolate(A.intrinsic,A.w,A.h,w,h,j%w,Math.floor(j/w),k),g=read(quality?2:0),s=read(1);
   for(let c=i;c<i+3;c++)p[c]=mode===8?Math.max(0,p[c]-s*255)*g:mode===9?128/g:950*s
  }
 }
 
+const nets27=[[[[0.072101, 0.097691, 1.051676, -0.143146, -0.613229, -0.022332, -0.422237, -0.390023, 0.011157, -0.017291, -0.642496, -0.034519], [-0.232724, 0.09632, -0.184768, 1.463805, 0.563245, 0.271837, -0.008671, -0.217395, -0.07836, -0.262901, -0.599371, 0.007726], [0.268665, 0.070856, -0.222021, -0.374649, -0.520288, -0.057559, -0.519968, -0.065627, -0.036213, 1.442839, 0.672618, -0.041337], [0.00603, 0.348446, -0.032339, -0.009314, -0.049818, -0.713514, -0.613575, 0.244549, -0.599725, -0.034362, -0.0207, -0.292579], [-0.191498, -1.439711, -0.034676, -0.036193, -0.102439, 0.296109, -0.114353, -1.048706, 0.539008, -0.018688, 0.135653, -0.102042], [-0.390432, 0.146388, -0.056158, 0.017457, 0.20873, 0.255619, -0.615157, 0.106092, 0.572212, -0.104497, -0.032894, 1.006174]], [-0.047615, -0.002361, 0.000352, 0.000196, 0.000963, -0.001576, 0.012683, -0.005674, 0.003834, 0.016492, -0.008416, 0.00683], [[0.109294, 0.078542], [0.087094, -0.531364], [0.650563, 0.006039], [0.493587, 0.005771], [0.332713, 0.05609], [-0.132468, -0.206993], [-0.082166, -0.105511], [-0.101308, -0.205247], [0.127792, -0.606862], [0.278382, -0.017571], [0.438824, 0.003163], [-0.028286, 0.695681]], [0.002948, 0.002122]], [[[-0.00964, 0.151319, 0.007694, -0.005467, 0.15591, 0.462027, 0.126557, -0.648956, -0.150462, 0.289626, -0.016799, 0.701326], [-0.229291, -0.198754, 0.054889, 0.55505, 0.135193, -0.155615, -0.559141, -0.484493, 0.49368, 0.286792, 0.228514, -0.002272], [0.458852, 0.564178, 0.328894, -0.11791, -0.838996, -0.462562, 0.11894, 0.194799, -0.009513, -0.322484, 0.104251, 0.035212], [0.503801, 0.223979, -0.0807, 0.282528, 0.417307, -0.946769, 0.135287, 0.540352, 0.18378, 0.160259, 0.702071, -0.750245], [0.7241, -0.267647, -0.313572, -0.504356, 0.396145, -0.677185, -0.959231, -0.690485, 0.212473, -0.339027, 0.348848, -1.511378]], [-0.054856, 0.066608, 0.096052, 0.215839, 0.088288, -0.191996, -0.141085, 0.731318, -0.008918, 0.018234, -0.013897, -0.274008], [[0.018418], [0.195879], [0.146532], [0.196834], [-0.452439], [-0.214688], [0.104541], [-0.434508], [0.010246], [0.118702], [0.082742], [-0.232547]], [0.102273]]];
+function net27(net,input,out){
+ const [W,B,V,C]=net;
+ for(let j=0;j<C.length;j++)out[j]=C[j];
+ for(let k=0;k<12;k++){
+  let h=B[k];for(let i=0;i<input.length;i++)h+=W[i][k]*input[i];
+  h=Math.tanh(h);
+  for(let j=0;j<C.length;j++)out[j]+=V[k][j]*h
+ }
+}
+function quality27(){return !!$('precision27')?.selectedIndex}
+function refine27(D,A){
+ const {w,h,depth:z,nx,ny}=D,M=Math.max(w,h),out=[0,0],inp=new Float32Array(6);
+ // Fit a shallow ellipsoid to the visible face. Avoid imposing fixed eye or nose locations.
+ const head=subject18(A),f=A.maps?.[4];
+ for(let y=7;y<h-7;y++)for(let x=7;x<w-7;x++){
+  const i=y*w+x;
+  let edge=0;
+  for(let j=0,r=1;j<3;j++,r=r*2+1){
+   const u=z[i+r]-z[i-r],v=z[i+r*w]-z[i-r*w];
+   edge=Math.max(edge,Math.abs(u),Math.abs(v));
+   inp[j]=clip(-.14*M*u/r,-2,2);inp[j+3]=clip(-.14*M*v/r,-2,2)
+  }
+  net27(nets27[0],inp,out);
+  const blend=.48*(1-smooth(.055,.17,edge))*D.conf191[0][i];
+  let a=nx[i]+blend*(out[0]-nx[i]),b=ny[i]+blend*(out[1]-ny[i]);
+  if(head?.face&&f?.[i]>.15){
+   const u=(x-head.fx)/head.radius,v=(y-head.fy)/head.radius;
+   const wt=.22*f[i]*(1-smooth(.65,1.2,u*u+.64*v*v));
+   a+=wt*(u-a);b+=wt*(.65*v-b)
+  }
+  const k=Math.max(1,Math.hypot(a,b)/.97);nx[i]=a/k;ny[i]=b/k
+ }
+}
+function brdf27(m,nx,ny,nz,dx,dy,dz,r,cos,size,lower,k){
+ if(cos<=0)return 0;
+ const len=Math.hypot(dx,dy,dz+r)||1,hx=dx/len,hy=dy/len,hz=(dz+r)/len;
+ const nh=clip(hx*nx+hy*ny+hz*nz),nl=clip(cos),nv=clip(nz,.01,1);
+ const rough=(1-lower)*(.45*m.skin+.30*m.hair+m.cloth*(m.metal?.12:m.patent?.15:.85-.56*m.satin)+.68*m.other)+lower*[.55,.29,.85,.15,.18,.5,.5,.45][k];
+ const alpha=Math.min(1,Math.hypot(rough*rough,.5*size/r)+.012);
+ const tx=hx-nh*nx,ty=hy-nh*ny;
+ const dir=(m.X*(tx*tx-ty*ty)+2*m.Y*tx*ty)/(1-nh*nh+1e-5);
+ const stretch=(1-lower)*(.78*m.hair+.68*m.cloth*m.satin)+lower*(k===1||k===4?.65:0);
+ const a2=alpha*alpha,den=(1-nh*nh)*(1+stretch*clip(dir,-1,1))+nh*nh*a2;
+ const D=a2/(Math.PI*den*den),F=.038+.62*m.metal+(.962-.62*m.metal)*(1-clip(hz))**5;
+ const G=t=>2*t/(t+Math.sqrt(a2+(1-a2)*t*t));
+ const micro=D*F*G(nv)*G(nl)/(4*nv*nl+.0001);
+ return .85*Math.tanh(micro*1.9)*smooth(0,.12,nl)
+}
+function scatter27(maps,A,w,h,res){
+ if(!A.maps?.[1]||Math.min(w,h)<12)return;
+ const skin=Float32Array.from({length:w*h},(_,i)=>clip(interpolate(A.maps,A.w,A.h,w,h,i%w,Math.floor(i/w),1)));
+ for(let c=0;c<3;c++){
+  const r=Math.max(1,Math.round(res*[.006,.003,.0015][c])),src=maps[c];
+  const mask=blur(skin,w,h,r),b=blur(src.map((v,i)=>v*skin[i]),w,h,r);
+  for(let i=0;i<src.length;i++)if(mask[i]>.18)src[i]+=.32*skin[i]*(b[i]/mask[i]-src[i])
+ }
+}
+const decode27=Float32Array.from({length:256},(_,i)=>linear27(i/255));
+function linear27(x){return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}
+function encode27(x){return 255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)}
 function render(data,w,top,fullH,A){
- const remove=(100-val('keepLight'))/100;
- const rebuild=remove>0&&A.intrinsic?new Float32Array(data):null;
-
- const ex=val('ex')/100,sh=val('sh')/100,hi=val('hi')/100,k=val('amount16')*.0027,rim=val('rim')*.003,zone=$('zone').selectedIndex;
- update253(A);if(zone&&(!A.maps||zone===5&&!A.lower?.valid))return;adjust251(A);const F=field(A,w,fullH),reach=F?reach19(A):null;if(!(rebuild||ex||sh||hi||k||rim||F))return;
- const D=light16(A),a=val('angle16')*Math.PI/180,u=Math.cos(a),v=Math.sin(a),work=new Float32Array(data);
+ const remove=(100-val('keepLight'))/100,ex=val('ex')/100,sh=val('sh')/100,hi=val('hi')/100,k=val('amount16')*.0027,rim=val('rim')*.003,zone=$('zone').selectedIndex;
+ update253(A);if(zone&&(!A.maps||zone===5&&!A.lower?.valid))return;
+ adjust251(A);const F=field(A,w,fullH),reach=F?reach19(A):null;if(!(remove||ex||sh||hi||k||rim||F))return;
+ const D=light16(A),a=val('angle16')*Math.PI/180,u=Math.cos(a),v=Math.sin(a),env=val('env251')/100;
+ const work=new Float32Array(data),rgb=new Float32Array(3),natural=$('natural191').checked;
+ const gains=quality27()?2:0,metal=$("fabric").selectedIndex===4;
  for(let i=0,j=0;i<data.length;i+=4,j++){
-  const x=j%w,y=top+Math.floor(j/w),sample=(m,t)=>interpolate(m,t.w,t.h,w,fullH,x,y,0);
-  const bg=A.maps?sample(A.maps,A):0,weight=zone===0?1:zone===1?smooth(.13,.86,1-bg):zone===2?bg:zone===5?sample(A.lower.mask,A):interpolate(A.maps,A.w,A.h,w,fullH,x,y,zone===4?3:1);
+  const x=j%w,y=top+Math.floor(j/w),sample=(m,t,n=0)=>interpolate(m,t.w,t.h,w,fullH,x,y,n);
+  const bg=A.maps?sample(A.maps,A):0,person=smooth(.13,.86,1-bg);
+  const weight=clip(zone===0?(A.hasPerson&&A.maps?env+(1-env)*person:1):zone===1?person:zone===2?bg:zone===5?sample(A.lower.mask,A):sample(A.maps,A,zone===4?3:1));
+  if(!weight)continue;
   const l=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
   let side=((x+.5)/w-.5)*u+((y+.5)/fullH-.5)*v;
   if(D)side=.08*side+.92*sample(D.field,D)*sample(D.conf191,D);
-  const edge=rim&&A.edge?sample(A.edge,A):0;
-  const move=ex*.32+sh*.45*(1-l)**2+hi*.45*l*l+.15*Math.tanh(side*k/.15)+rim*edge;
-  const delta=255*weight*4*l*(1-l)*move;
-  const peak=Math.max(data[i],data[i+1],data[i+2])/255;
-  let red=0,green=0,blue=0;
-  if(F){
-   red=interpolate(F.maps,F.w,F.h,w,fullH,x,y,0);
-   green=interpolate(F.maps,F.w,F.h,w,fullH,x,y,1);
-   blue=interpolate(F.maps,F.w,F.h,w,fullH,x,y,2)
+  const move=ex*.32+sh*.45*(1-l)**2+hi*.45*l*l+.15*Math.tanh(side*k/.15)+(rim&&A.edge?rim*sample(A.edge,A):0);
+  const room=reach?clip(sample(reach,A)):1;
+  const inv=sample(A.intrinsic,A,gains),glint=sample(A.intrinsic,A,1)*255;
+  const skin=A.maps?.[1]?clip(sample(A.maps,A,1)):0;
+  const tint=metal&&A.maps?clip(sample(A.maps,A,2)):0;const exposure=2**(move*4),peak=decode27[Math.max(data[i],data[i+1],data[i+2])];
+  let max=0;
+  for(let c=0;c<3;c++){
+   const src=data[i+c],albedo=linear27(clip((src-glint)*inv/255,0,1.35));
+   const diff=F?Math.max(0,sample(F.maps,F,c))*room:0;
+   const spec=F?Math.max(0,sample(F.maps,F,c+3))*room:0;
+   const incoming=diff*(.70+.57*remove),reflection=spec*(.14-.065*skin+tint*.7*albedo)*(.14+.86*remove+.86*(1-remove)*decode27[src]/(peak+.00001))*(natural?1:1.15);
+   rgb[c]=exposure*((1-remove)*decode27[src]+((1-remove)*decode27[src]*inv*inv+remove*albedo)*incoming+albedo*remove*Math.max(0,move)*2+reflection);
+   max=Math.max(max,rgb[c])
   }
-  const room19=reach?sample(reach,A):1;red*=room19;green*=room19;blue*=room19;
-  const energy=Math.max(red,green,blue),e=1.5*Math.tanh(energy/1.5);
-  const skin15=A.maps?.[1]?clip(interpolate(A.maps,A.w,A.h,w,fullH,x,y,1)):0;
-  const p15=Math.max(data[i],data[i+1],data[i+2]);
-  const budget15=lut15[0][p15]*(1-skin15)+lut15[1][p15]*skin15;
-  const rawGain=energy>0?response(peak,l,e)*(e+.85*Math.log1p(Math.max(0,energy-e))):0;
-  const cap15=(budget15*1.65+1.5)/Math.max(12,p15);
-  const g=energy>0?weight*cap15*Math.tanh(rawGain/cap15)/energy:0;
-  const base=delta/Math.max(18,255*l);
-  let R=data[i]*(base+red*g),G=data[i+1]*(base+green*g),B=data[i+2]*(base+blue*g);
-  if(F&&weight&&energy>0){
-   const chroma=(p15-Math.min(data[i],data[i+1],data[i+2]))/Math.max(12,p15);
-   const spec=room19*weight*(1-.52*skin15)*(1-.46*chroma)*(.15+.85*Math.sqrt(l));
-   const sr=interpolate(F.maps,F.w,F.h,w,fullH,x,y,3);
-   const sg=interpolate(F.maps,F.w,F.h,w,fullH,x,y,4);
-   const sb=interpolate(F.maps,F.w,F.h,w,fullH,x,y,5);
-   const gain=spec*(budget15+6)*1.2/(.47+Math.max(sr,sg,sb));
-   R+=sr*gain;G+=sg*gain;B+=sb*gain
-  }
-  if(rebuild){
-   const inv=sample(A.intrinsic,A),glint=sample([A.intrinsic[1]],A)*255;
-   const z=weight*(zone===0&&A.hasPerson&&A.maps?1-(1-val('env251')/100)*(1-smooth(.13,.86,1-bg)):1);
-   const lights=[red,green,blue];
-   for(let c=0;c<3;c++){
-    const source=data[i+c],albedo=Math.max(0,source-glint)*inv;
-    const incident=Math.max(0,lights[c]*1.65+move*1.8);
-    const shine=F?Math.max(0,interpolate(F.maps,F.w,F.h,w,fullH,x,y,3+c))*room19:0;
-    const out=albedo*Math.sqrt(incident)+55*shine/(.55+shine);
-    const mapped=out<210?out:255-45*Math.exp((210-out)/45);
-    rebuild[i+c]=source+z*(mapped-source)
-   }
-  }
-  // Compress the three channel increments together before final quantization.
-  const pressure=Math.max(0,R/Math.max(1,255-data[i]),G/Math.max(1,255-data[i+1]),B/Math.max(1,255-data[i+2]));
-  const roll=energy>0?1/Math.sqrt(1+2.45*pressure*pressure):1;
-  work[i]+=R*roll;work[i+1]+=G*roll;work[i+2]+=B*roll;
-
+  // Shared shoulder preserves channel ratios and leaves unchanged pixels intact.
+  const floor=peak*(1-remove);
+  const knee=floor+(.42-.16*skin)*(1-floor)**2,head=1-knee;
+  const scale=max>knee?(knee+head*(max-knee)/(head+max-knee))/max:1;
+  const protect=1-.83*smooth(.58,.98,floor);
+  const target=max>floor?floor+(max*scale-floor)*protect:max*scale;
+  const balance=target/(max||1);
+  for(let c=0;c<3;c++)work[i+c]=data[i+c]+weight*(encode27(rgb[c]*balance)-data[i+c])
  }
- if($('natural191').checked&&A.maps&&zone!==2&&zone!==4&&zone!==5)skin191(data,work,{w,top,fullH},A);
- if(zone===1)for(let j=0;j<data.length/4;j++){
-  const bg=interpolate(A.maps,A.w,A.h,w,fullH,j%w,top+Math.floor(j/w),0);
-  if(bg>=.87)for(let k=4*j;k<4*j+3;k++)work[k]=data[k]
+ for(let i=0,j=0;i<data.length;i+=4,j++){
+  let hash=Math.imul(j%w+1,0x9e3779b1)^Math.imul(top+Math.floor(j/w)+1,0x85ebca77);
+  const d=((hash^(hash>>>16))>>>0)/4294967296;
+  for(let c=i;c<i+3;c++)if(Math.abs(work[c]-data[c])>.0001)data[c]=Math.floor(work[c]+d)
  }
- // Scale only the edit, after skin smoothing. Original environment and alpha stay intact.
- if(zone===0&&A.hasPerson&&A.maps){
-  const env=val('env251')/100;
-  if(env<1)for(let j=0,i=0;i<data.length;i+=4,j++){
-   const matte=smooth(.13,.86,1-interpolate(A.maps,A.w,A.h,w,fullH,j%w,top+Math.floor(j/w),0));
-   const mix=env+(1-env)*matte;
-   for(let c=i;c<i+3;c++)work[c]=data[c]+(work[c]-data[c])*mix
-  }
- }
- finish17(data,work,w,top,true)
- if(rebuild)for(let i=0;i<data.length;i++)if(i%4!==3)data[i]+=remove*(rebuild[i]-data[i]);
 }
 let meter256=null,hide256,preview256=0;
 function start256(count=1){
@@ -2353,13 +2410,15 @@ SOFTWARE.
 {
  const box=document.createElement('div');
  box.style.cssText='padding:12px;background:#232428;border-bottom:1px solid #444';
- box.innerHTML='<label for="keepLight">原始光照保留<output id="keepValue">100%</output></label><input style="width:100%;min-height:28px" id="keepLight" type="range" min="0" max="100" value="100"><small>降至零时，请开启灯具。分解结果为估计值。</small>';
+ box.innerHTML='<label for="precision27">渲染质量<select id="precision27"><option>轻量</option><option>高精度</option></select></label><label for="keepLight">原始光照保留<output id="keepValue">100%</output></label><input style="width:100%;min-height:28px" id="keepLight" type="range" min="0" max="100" value="100"><small>降至零时，请开启灯具。分解结果为估计值。</small>';
  $('panelTop').after(box);
+ $('precision27').selectedIndex=matchMedia('(pointer:coarse)').matches?0:1;
+ $('precision27').onchange=refresh;
  $('keepLight').oninput=e=>{$('keepValue').value=e.target.value+'%';if(!busy&&raw){original=false;$('compare').textContent='查看原图';$('inspect').selectedIndex=0;queue25()}};
  $('keepLight').onchange=settle25
 }
 const localUI=(()=>{
-const dict={"原始光照保留": ["原始光照保留", "Original light retained", "元の照明の保持率"], "估计固有色": ["估計固有色", "Estimated albedo", "推定反射色"], "估计原始光照": ["估計原始光照", "Estimated shading", "推定照明"], "估计高光": ["估計高光", "Estimated highlights", "推定ハイライト"], "降至零时，请开启灯具。分解结果为估计值。": ["降至零時，請開啟燈具。分解結果為估計值。", "At zero, turn on a light. Layers are estimates.", "0%ではライトを点灯してください。各層は推定値です。"],"光照修改器": ["光照修改器", "Light Editor", "照明エディター"], "导入照片": ["匯入照片", "Import", "写真を読み込む"], "拖入照片或点击导入": ["拖入照片或點擊匯入", "Drop a photo here or click to import", "写真をドロップするかクリックして読み込む"], "查看原图": ["查看原圖", "Original", "元の写真"], "全屏": ["全屏", "Full screen", "全画面"], "重置光照": ["重置光照", "Reset lighting", "照明をリセット"], "导出": ["匯出", "Export", "書き出し"], "批量导出": ["批量匯出", "Export all", "一括書き出し"], "仅照亮人物": ["僅照亮人物", "Subject only", "人物のみ照らす"], "查看分析结果": ["查看分析結果", "Analysis view", "解析結果"], "光照效果": ["光照效果", "Lighting", "照明効果"], "人物蒙版": ["人物遮色片", "Subject mask", "人物マスク"], "深度图": ["深度圖", "Depth map", "深度マップ"], "近白远黑": ["近白遠黑", "White near, black far", "近いほど白く、遠いほど黒い"], "表面朝向": ["表面朝向", "Surface normals", "法線マップ"], "头发蒙版": ["頭髮遮色片", "Hair mask", "髪のマスク"], "下装蒙版": ["下裝遮色片", "Lower body mask", "下半身マスク"], "蒙版画笔": ["遮色片畫筆", "Mask brush", "マスクブラシ"], "衣物蒙版": ["衣物遮色片", "Clothing mask", "衣服マスク"], "导出始终使用光照效果": ["匯出始終使用光照效果", "Exports always use the lighting view", "書き出しには常に照明効果を適用"], "三维布光台": ["三維布光台", "3D lighting", "3D照明"], "复位视角": ["復位視角", "Reset view", "視点をリセット"], "放大": ["放大", "Enlarge", "拡大"], "上下拖动调高度": ["上下拖動調高度", "Drag vertically for height", "上下にドラッグして高さを調整"], "左右拖动横移": ["左右拖動橫移", "Drag horizontally to move", "左右にドラッグして横移動"], "按住": ["按住", "Hold", "長押し"], "或切换模式调前后": ["或切換模式調前後", "or switch modes for depth", "またはモードを切り替えて前後に移動"], "拖空白旋转": ["拖空白旋轉", "Drag empty space to orbit", "空白をドラッグして回転"], "滚轮缩放": ["滾輪縮放", "Scroll to zoom", "ホイールで拡大縮小"], "橙线为照射轴": ["橙線為照射軸", "Orange shows the beam axis", "オレンジの線は光軸"], "虚线框为照片范围": ["虛線框為照片範圍", "The dashed frame marks the photo", "破線は写真の範囲"], "距离以照片长边为": ["距離以照片長邊為", "Distances assume a long edge of", "写真の長辺を"], "米估算": ["米估算", "m", "mとして距離を推定"], "原片光向": ["原片光向", "Original lighting", "元の光の方向"], "松手后更新照片": ["鬆手後更新照片", "Release to update", "離すと写真を更新"], "导入照片后自动分析光向": ["匯入照片後自動分析光向", "Light direction is estimated after import", "読み込み後に光の方向を自動解析"], "虚线为估计光向": ["虛線為估計光向", "Dashed lines show estimated directions", "破線は推定した光の方向"], "距离仅作示意": ["距離僅作示意", "Distances are illustrative", "距離は目安です"], "不参与补光": ["不參與補光", "These lights are inactive", "補助光には使われません"], "复制后从": ["複製後從", "Copies start at", "複製時は"], "亮度开始": ["亮度開始", "power", "の明るさから開始"], "添加灯具": ["添加燈具", "Add light", "ライトを追加"], "复制": ["複製", "Duplicate", "複製"], "移除": ["移除", "Remove", "削除"], "灯罩": ["燈罩", "Modifier", "アクセサリー"], "无灯罩": ["無燈罩", "Bare bulb", "裸灯"], "柔光箱": ["柔光箱", "Softbox", "ソフトボックス"], "猪嘴": ["豬嘴", "Snoot", "スヌート"], "柔光球": ["柔光球", "Lantern", "ランタン"], "反光伞": ["反光傘", "Umbrella", "アンブレラ"], "竖向长条形遮光罩": ["竪向長條形遮光罩", "Vertical stripbox", "縦型ストリップボックス"], "雷达罩": ["雷達罩", "Beauty dish", "ビューティーディッシュ"], "标准罩": ["標準罩", "Standard reflector", "標準リフレクター"], "重新对准": ["重新對準", "Re-aim", "向きをリセット"], "拖动方式": ["拖動方式", "Drag mode", "ドラッグ操作"], "横移和升降": ["橫移和升降", "Horizontal / vertical", "左右と上下"], "水平面移动": ["水平面移動", "Ground plane", "水平移動"], "贴地": ["貼地", "Floor", "床上"], "移至正后方": ["移至正後方", "Move behind", "真後ろに移動"], "灯头离地高度": ["燈頭離地高度", "Height above floor", "床からの高さ"], "添加灯具后可单独调整位置与光束": ["添加燈具後可單獨調整位置與光束", "Add a light to adjust its position and beam", "追加したライトごとに位置と光束を調整できます"], "本机离线处理": ["本機離線處理", "Offline processing", "オフライン処理"], "拖动预览区右下角调整大小": ["拖動預覽區右下角調整大小", "Drag the lower right corner to resize", "プレビュー右下をドラッグしてサイズ変更"], "作用范围": ["作用範圍", "Target", "適用範囲"], "全图": ["全圖", "Entire photo", "写真全体"], "人物": ["人物", "Subject", "人物"], "背景": ["背景", "Background", "背景"], "皮肤": ["皮膚", "Skin", "肌"], "头发": ["頭髮", "Hair", "髪"], "下半身": ["下半身", "Lower body", "下半身"], "人物优先": ["人物優先", "Subject priority", "人物優先"], "人物纵深": ["人物縱深", "Subject depth", "人物の奥行き"], "表面朝向差异": ["表面朝向差異", "Normal contrast", "法線の強調"], "前景与背景补光": ["前景與背景補光", "Foreground & background fill", "前景と背景の補助光"], "导入后自动分析人物": ["匯入後自動分析人物", "Subject detection runs after import", "読み込み後に人物を自動解析"], "环境比例只在全图模式生效": ["環境比例只在全圖模式生效", "Environment applies to the entire photo only", "環境比率は写真全体でのみ有効"], "保留环境原貌": ["保留環境原貌", "Keep original environment", "元の環境を維持"], "发丝与逆光": ["髮絲與逆光", "Hair & backlight", "髪と逆光"], "头发受光": ["頭髮受光", "Hair lighting", "髪の明るさ"], "发丝逆光": ["髮絲逆光", "Hair rim", "髪の逆光"], "衣服逆光": ["衣服逆光", "Clothing rim", "衣服の逆光"], "后方灯具自动产生轮廓光": ["後方燈具自動產生輪廓光", "Rear lights create rim light", "背後のライトは自動的に輪郭を照らします"], "头发受光控制直射和反光": ["頭髮受光控制直射和反光", "Hair lighting affects direct light and reflections", "髪の明るさは直接光と反射に影響します"], "发丝逆光可单独调整": ["髮絲逆光可單獨調整", "Adjust hair rim independently", "髪の逆光は個別に調整できます"], "下装材质": ["下裝材質", "Lower body material", "下半身の素材"], "自动识别": ["自動識別", "Auto", "自動判別"], "裤子": ["褲子", "Pants", "パンツ"], "丝绸或缎面": ["絲綢或緞面", "Silk or satin", "シルクまたはサテン"], "哑光布料": ["啞光布料", "Matte fabric", "マットな布"], "亮皮革": ["亮皮革", "Glossy leather", "光沢レザー"], "丝袜": ["絲襪", "Tights", "ストッキング"], "马油亮丝": ["馬油亮絲", "High gloss", "強い光沢"], "厚丝袜": ["厚絲襪", "Opaque tights", "厚手タイツ"], "哑光": ["啞光", "Matte", "マット"], "普通丝袜": ["普通絲襪", "Regular tights", "通常のストッキング"], "光腿": ["光腿", "Bare legs", "素足"], "编辑区域": ["編輯區域", "Edit region", "編集領域"], "下装": ["下裝", "Lower body", "下半身"], "衣物": ["衣物", "Clothing", "衣服"], "主体边缘": ["主體邊緣", "Subject edge", "被写体の輪郭"], "画笔": ["畫筆", "Brush", "ブラシ"], "补选": ["補選", "Add", "追加"], "擦除": ["擦除", "Erase", "消去"], "笔刷直径": ["筆刷直徑", "Brush diameter", "ブラシ直径"], "编辑蒙版": ["編輯遮色片", "Edit mask", "マスク編集"], "看效果": ["看效果", "Preview", "プレビュー"], "青色为已选区域": ["青色為已選區域", "Cyan marks the selection", "水色は選択領域です"], "可临时擦除": ["可臨時擦除", "to erase temporarily", "で一時的に消去"], "画笔仅作用于当前照片": ["畫筆僅作用於當前照片", "Brush edits apply to this photo only", "ブラシは現在の写真にのみ適用"], "重新导入后清除": ["重新匯入後清除", "Reimporting clears them", "再読み込みで消去されます"], "撤销": ["撤銷", "Undo", "元に戻す"], "重做": ["重做", "Redo", "やり直す"], "清空全部笔迹": ["清空全部筆跡", "Clear strokes", "すべて消去"], "蒙版范围": ["遮色片範圍", "Mask range", "マスク範囲"], "恢复智能范围": ["恢復智能範圍", "Reset to auto", "自動範囲に戻す"], "查看": ["查看", "Show", "表示"], "关闭下装蒙版": ["關閉下裝遮色片", "Hide lower body mask", "下半身マスクを隠す"], "上边界": ["上邊界", "Upper limit", "上端"], "下边界": ["下邊界", "Lower limit", "下端"], "默认由模型识别裤子": ["預設由模型識別褲子", "Auto detects pants", "パンツ"], "半裙和腿部": ["半裙和腿部", "skirts and legs", "スカートと脚を自動認識"], "连衣裙归入衣物": ["連衣裙歸入衣物", "Dresses count as clothing", "ワンピースは衣服に分類"], "移动边界可切回手动范围": ["移動邊界可切回手動範圍", "Move the limits to adjust manually", "境界を動かすと手動調整に切り替わります"], "白色区域受下装材质影响": ["白色區域受下裝材質影響", "White marks the affected area", "白い部分に下半身の素材を適用"], "灯具反光": ["燈具反光", "Reflections", "ライトの反射"], "其他衣料": ["其他衣料", "Other fabrics", "その他の生地"], "自动估计": ["自動估計", "Auto", "自動推定"], "丝绸": ["絲綢", "Silk", "シルク"], "缎面": ["緞面", "Satin", "サテン"], "亮皮": ["亮皮", "Patent leather", "エナメル"], "材质高光": ["材質高光", "Specular intensity", "素材のハイライト"], "仅作用于三维灯具": ["僅作用於三維燈具", "Only affects 3D lights", "3Dライトのみ対象"], "皮肤与头发单独计算": ["皮膚與頭髮單獨計算", "Skin and hair are separate", "肌と髪は別々に計算"], "服装选项仅影响识别到的衣料": ["服裝選項僅影響識別到的衣料", "Only detected fabric is affected", "認識された生地にのみ適用"], "先调灯的亮度": ["先調燈的亮度", "Set the light power first", "まずライトの明るさを調整し"], "再调反光": ["再調反光", "then adjust reflections", "次に反射を調整します"], "明暗层次": ["明暗層次", "Tone", "階調"], "方向布光": ["方向布光", "Directional light", "光の方向"], "自然肤光": ["自然膚光", "Natural skin", "自然な肌の光"], "导出照片": ["匯出照片", "Export photo", "写真を書き出す"], "关闭": ["關閉", "Close", "閉じる"], "导出格式": ["匯出格式", "Format", "ファイル形式"], "线性": ["線性", "Linear", "リニア"], "位": ["位", "bit", "ビット"], "原始文件": ["原始檔案", "Original file", "元のファイル"], "不含调整": ["不含調整", "Unedited", "調整なし"], "图片尺寸": ["圖片尺寸", "Image size", "画像サイズ"], "原分辨率": ["原解析度", "Original size", "元の解像度"], "自定义长边": ["自定義長邊", "Custom long edge", "長辺を指定"], "长边像素": ["長邊像素", "Long edge in pixels", "長辺のピクセル数"], "质量": ["品質", "Quality", "画質"], "保存位置": ["保存位置", "Destination", "保存先"], "选择文件夹": ["選擇資料夾", "Choose folder", "フォルダーを選択"], "浏览器下载": ["瀏覽器下載", "Browser download", "ブラウザーで保存"], "取消": ["取消", "Cancel", "キャンセル"], "确认导出": ["確認匯出", "Export", "書き出す"], "全身": ["全身", "Full body", "全身"], "上身": ["上身", "Upper body", "上半身"], "下身": ["下身", "Lower body", "下半身"], "左半身": ["左半身", "Left side", "左半身"], "左": ["左", "Left", "左"], "右": ["右", "Right", "右"], "腰胯与衣褶": ["腰胯與衣褶", "Hips and folds", "腰回りと衣服のしわ"], "面部": ["面部", "Face", "顔"], "分析场景深度": ["分析場景深度", "Analyzing scene depth", "シーンの深度を解析中"], "局部深度": ["局部深度", "Local depth", "部分深度"], "人物局部深度": ["人物局部深度", "Local subject depth", "人物の部分深度"], "融合深度与表面朝向": ["融合深度與表面朝向", "Combining depth and normals", "深度と法線を統合中"], "亮度": ["亮度", "Power", "明るさ"], "色温": ["色溫", "Temperature", "色温度"], "灯具照射范围": ["燈具照射範圍", "Beam spread", "照射範囲"], "光线硬度": ["光線硬度", "Hardness", "光の硬さ"], "环绕方位": ["環繞方位", "Azimuth", "方位角"], "仰角": ["仰角", "Elevation", "仰角"], "距画面中心": ["距畫面中心", "Distance to center", "画面中央までの距離"], "灯头偏转": ["燈頭偏轉", "Pan", "左右の向き"], "灯头俯仰": ["燈頭俯仰", "Tilt", "上下の向き"], "灯具种类": ["燈具種類", "Modifier", "ライトの種類"], "光源类型": ["光源類型", "Light type", "光源タイプ"], "常规灯": ["常規燈", "White light", "通常光"], "灯": ["燈", "light", "ライト"], "照射目标": ["照射目標", "Aim at", "照射対象"], "人物几何中心": ["人物幾何中心", "Subject center", "人物の中心"], "人物面部": ["人物面部", "Face", "人物の顔"], "灯位与方向": ["燈位與方向", "Position & aim", "位置と方向"], "未识别人物": ["未識別人物", "No subject detected", "人物を検出できません"], "使用画面中心": ["使用畫面中心", "Using image center", "写真の中央を使用"], "未识别面部": ["未識別面部", "No face detected", "顔を検出できません"], "使用人物中心": ["使用人物中心", "Using subject center", "人物の中心を使用"], "关": ["關", "Off", "オフ"], "投影浓度": ["投影濃度", "Density", "影の濃さ"], "边缘柔和度": ["邊緣柔和度", "Edge softness", "輪郭の柔らかさ"], "投影长度": ["投影長度", "Length", "影の長さ"], "远端淡化": ["遠端淡化", "Falloff", "遠方の減衰"], "接触阴影": ["接觸陰影", "Contact shadow", "接触影"], "请导入可见下半身的照片或调整范围": ["請匯入可見下半身的照片或調整範圍", "Import a photo showing the lower body or adjust the range", "下半身が写った写真を読み込むか範囲を調整してください"], "手动": ["手動", "Manual", "手動"], "估计": ["估計", "Estimate", "推定"], "请先导入能识别人物的照片": ["請先匯入能識別人物的照片", "Import a photo with a visible subject", "人物を認識できる写真を読み込んでください"], "光向证据不足": ["光向證據不足", "Uncertain lighting direction", "光の方向を推定できません"], "未标记原片灯位": ["未標記原片燈位", "No original lights marked", "元の光源位置は未表示"], "候选补光": ["候選補光", "Possible fill", "補助光候補"], "估计主光": ["估計主光", "Estimated key", "推定主光源"], "方位": ["方位", "Azimuth", "方位"], "吻合较好": ["吻合較好", "Good match", "一致度が高い"], "仅供参考": ["僅供參考", "Approximate", "参考値"], "复制为新灯": ["複製為新燈", "Copy as new light", "新規ライトとして複製"], "正面": ["正面", "Front", "正面"], "关灯": ["關燈", "Turn off", "消灯"], "开灯": ["開燈", "Turn on", "点灯"], "位置": ["位置", "Position", "位置"], "恢复当前灯具的照射范围和光线硬度": ["恢復當前燈具的照射範圍和光線硬度", "Reset spread and hardness for this light", "このライトの照射範囲と硬さを初期値に戻す"], "恢复默认": ["恢復預設", "Reset beam", "初期値に戻す"], "曝光": ["曝光", "Exposure", "露光量"], "阴影": ["陰影", "Shadows", "シャドウ"], "高光": ["高光", "Highlights", "ハイライト"], "环境光方位": ["環境光方位", "Ambient azimuth", "環境光の方位"], "下": ["下", "Down", "下"], "立体布光": ["立體布光", "Modeling", "立体感"], "轮廓光": ["輪廓光", "Rim light", "リムライト"], "预计": ["預計", "Estimated", "推定"], "处理失败": ["處理失敗", "Processing failed", "処理失敗"], "已停止": ["已停止", "Stopped", "停止しました"], "预览失败": ["預覽失敗", "Preview failed", "プレビュー失敗"], "当前照片缺少对应分析结果": ["當前照片缺少對應分析結果", "Analysis unavailable for this photo", "この写真の解析結果がありません"], "未定位到清晰人物": ["未定位到清晰人物", "No clear subject", "人物を特定できません"], "使用全图分析": ["使用全圖分析", "Using entire photo", "写真全体を解析"], "已融合局部深度": ["已融合局部深度", "Local depth merged", "部分深度を統合済み"], "采用全图估算的人物深度": ["採用全圖估算的人物深度", "Using overall depth estimate", "写真全体から人物の深度を推定"], "未获得可用的人物深度": ["未獲得可用的人物深度", "Subject depth unavailable", "人物の深度を取得できません"], "环境比例仅影响补光": ["環境比例僅影響補光", "Environment affects fill only", "環境比率は補助光にのみ影響"], "指定范围时不使用环境比例": ["指定範圍時不使用環境比例", "Environment ignored for specific targets", "範囲指定時は環境比率を使用しません"], "返回效果": ["返回效果", "Show edit", "効果に戻る"], "准备人物识别": ["準備人物識別", "Preparing subject detection", "人物認識を準備中"], "识别人物与衣物": ["識別人物與衣物", "Detecting subject and clothing", "人物と衣服を認識中"], "细化头发与材质边缘": ["細化頭髮與材質邊緣", "Refining hair and fabric edges", "髪と素材の輪郭を調整中"], "识别上衣": ["識別上衣", "Detecting tops", "トップス"], "裙裤与腿部": ["裙褲與腿部", "bottoms and legs", "ボトムスと脚を認識中"], "计算光照与遮挡": ["計算光照與遮擋", "Computing light and occlusion", "照明と遮蔽を計算中"], "长度与尺寸不符": ["長度與尺寸不符", "Size mismatch", "長さとサイズが一致しません"], "解码超时": ["解碼超時", "Decode timeout", "デコードがタイムアウトしました"], "无法启动": ["無法啓動", "Cannot start", "起動できません"], "解码器": ["解碼器", "decoder", "デコーダー"], "无法识别该相机的": ["無法識別該相機的", "Unsupported camera", "このカメラの形式を認識できません"], "数据": ["資料", "data", "データ"], "此浏览器不支持该格式或图片过大": ["此瀏覽器不支持該格式或圖片過大", "Unsupported format or image too large", "非対応の形式または画像が大きすぎます"], "保持原文件": ["保持原檔案", "Keep original", "元のファイルを維持"], "无损封装": ["無損封裝", "Lossless", "可逆形式"], "首张": ["首張", "First photo", "最初の写真"], "像素": ["像素", "px", "ピクセル"], "保持比例": ["保持比例", "Keep aspect ratio", "縦横比を維持"], "复制导入文件": ["複製匯入檔案", "Copy the imported file", "読み込んだファイルを複製"], "保留相机": ["保留相機", "keep camera", "カメラの"], "和原始元数据": ["和原始元資料", "and original metadata", "と元のメタデータを維持"], "不应用调整": ["不應用調整", "without edits", "調整なし"], "包含布光结果": ["包含布光結果", "includes lighting", "照明効果を含みます"], "由": ["由", "Converted from", "元の"], "位工作图转换": ["位工作圖轉換", "bit working image", "ビット画像から変換"], "无法恢复传感器数据": ["無法恢復傳感器資料", "Sensor data cannot be restored", "センサーデータは復元できません"], "无文件头": ["無檔案頭", "No header", "ヘッダーなし"], "位小端": ["位小端", "bit little-endian", "ビットリトルエンディアン"], "保留文件名中的尺寸以便重新导入": ["保留檔案名中的尺寸以便重新匯入", "Keep dimensions in the filename for reimport", "再読み込み用にファイル名のサイズを残してください"], "源工作图为": ["源工作圖為", "Working image depth", "元の作業画像は"], "导出当前布光效果": ["匯出當前布光效果", "Export current lighting", "現在の照明効果を書き出します"], "文件夹": ["資料夾", "Folder", "フォルダー"], "自动避开同名文件": ["自動避開同名檔案", "Avoids duplicate names", "同名ファイルを自動回避"], "浏览器下载位置": ["瀏覽器下載位置", "Browser downloads", "ブラウザーの保存先"], "当前浏览器仅支持普通下载": ["當前瀏覽器僅支持普通下載", "Browser downloads only", "このブラウザーは通常のダウンロードのみ対応"], "可在桌面版": ["可在桌面版", "Use desktop", "デスクトップ版の"], "或": ["或", "or", "または"], "中选择文件夹": ["中選擇資料夾", "to choose a folder", "でフォルダーを選択できます"], "张": ["張", "photos", "枚"], "无法选择目录": ["無法選擇目錄", "Cannot select folder", "フォルダーを選択できません"], "请检查写入授权或使用浏览器下载": ["請檢查寫入授權或使用瀏覽器下載", "Check write access or use browser downloads", "書き込み権限を確認するかブラウザーで保存してください"], "正在分析人物与深度": ["正在分析人物與深度", "Analyzing subject and depth", "人物と深度を解析中"], "读取图片": ["讀取圖片", "Reading image", "画像を読み込み中"], "生成预览": ["生成預覽", "Generating preview", "プレビューを生成中"], "渲染光照": ["渲染光照", "Rendering lights", "照明をレンダリング中"], "人物分割": ["人物分割", "Subject segmentation", "人物分割"], "人物分割不可用": ["人物分割不可用", "Subject segmentation unavailable", "人物分割を利用できません"], "请切至全图或重新导入": ["請切至全圖或重新匯入", "Select Entire photo or reimport", "写真全体に切り替えるか再読み込みしてください"], "深度遮挡已启用": ["深度遮擋已啓用", "Depth occlusion enabled", "深度による遮蔽が有効"], "平面布光": ["平面布光", "Flat lighting", "平面照明"], "导入完成": ["匯入完成", "Import complete", "読み込み完了"], "导入失败": ["匯入失敗", "Import failed", "読み込み失敗"], "导出中": ["匯出中", "Exporting", "書き出し中"], "准备导出": ["準備匯出", "Preparing export", "書き出しを準備中"], "深度状态不一致": ["深度狀態不一致", "Depth mismatch", "深度の状態が一致しません"], "渲染导出图片": ["渲染匯出圖片", "Rendering output", "出力画像を生成中"], "编码": ["編碼", "Encoding", "エンコード中"], "导出完成": ["匯出完成", "Export complete", "書き出し完了"], "已提交浏览器保存": ["已提交瀏覽器保存", "Sent to browser", "ブラウザーに保存を依頼しました"], "已保存至": ["已保存至", "Saved to", "保存先"], "已请求浏览器下载": ["已請求瀏覽器下載", "Download requested", "ダウンロードを依頼しました"], "导出失败": ["匯出失敗", "Export failed", "書き出し失敗"], "照片全屏": ["照片全屏", "Full screen", "写真を全画面表示"], "上下拖动调整窗口比例": ["上下拖動調整窗口比例", "Drag vertically to resize", "上下にドラッグしてサイズ調整"], "双击复位": ["雙擊復位", "Double-click to reset", "ダブルクリックでリセット"], "拖入照片开始布光": ["拖入照片開始布光", "Drop a photo to start", "写真をドロップして開始"], "拖动中间分隔条调整窗口比例": ["拖動中間分隔條調整窗口比例", "Drag the divider to resize", "中央の仕切りをドラッグしてサイズ調整"], "光照调节": ["光照調節", "Lighting", "照明調整"], "全部折叠": ["全部折疊", "Collapse all", "すべて閉じる"], "灯具管理": ["燈具管理", "Lights", "ライト管理"], "色相和饱和度": ["色相和飽和度", "Hue and saturation", "色相と彩度"], "色相": ["色相", "Hue", "色相"], "饱和度": ["飽和度", "Saturation", "彩度"], "面部补光": ["面部補光", "Face fill", "顔の補助光"], "拖动空白旋转视角": ["拖動空白旋轉視角", "Drag empty space to orbit", "空白をドラッグして回転"], "右键或中键平移": ["右鍵或中鍵平移", "Right or middle drag to pan", "右または中ボタンで移動"], "拖动灯具调整位置": ["拖動燈具調整位置", "Drag a light to move it", "ライトをドラッグして移動"], "按": ["按", "Press", "キー"], "调节前后": ["調節前後", "to adjust depth", "で前後に移動"], "调整灯位面板宽度": ["調整燈位面板寬度", "Resize position panel", "位置パネルの幅を調整"], "调整灯具管理宽度": ["調整燈具管理寬度", "Resize lights panel", "管理パネルの幅を調整"], "重置阴影": ["重置陰影", "Reset shadows", "影をリセット"], "作用于所有虚拟灯的背景投影": ["作用於所有虛擬燈的背景投影", "Applies to shadows from all virtual lights", "すべての仮想ライトの背景の影に適用"], "需要人物和深度识别": ["需要人物和深度識別", "Requires subject and depth detection", "人物と深度の認識が必要です"], "选择全图或背景": ["選擇全圖或背景", "Select Entire photo or Background", "写真全体または背景を選択し"], "调高前景与背景补光可看清投影": ["調高前景與背景補光可看清投影", "Increase foreground and background fill to see shadows", "前景と背景の補助光を上げると影が見えます"], "浓度为零时关闭投影": ["濃度為零時關閉投影", "Zero density disables shadows", "濃さをゼロにすると影が消えます"], "背景投影": ["背景投影", "Cast shadows", "背景の影"], "灯光距离": ["燈光距離", "Light reach", "光の到達距離"], "自动保护远景": ["自動保護遠景", "Protect distance", "遠景を自動保護"], "外景": ["外景", "Outdoor", "屋外"], "加强保护": ["加強保護", "Strong protection", "保護を強化"], "棚拍": ["棚拍", "Studio", "スタジオ"], "近墙背景": ["近牆背景", "Nearby wall", "近くの壁"], "外景模式减少天空和远处背景受光": ["外景模式減少天空和遠處背景受光", "Outdoor mode reduces light on sky and distant scenery", "屋外モードでは空と遠景への照明を抑えます"], "近墙模式关闭远景保护": ["近牆模式關閉遠景保護", "Nearby wall disables distance protection", "近くの壁では遠景保護を無効化"], "仅影响虚拟灯具": ["僅影響虛擬燈具", "Only affects virtual lights", "仮想ライトにのみ適用"], "作用范围与人物纵深": ["作用範圍與人物縱深", "Target & subject depth", "適用範囲と人物の奥行き"], "曝光与明暗层次": ["曝光與明暗層次", "Exposure & tone", "露光量と階調"], "头发与轮廓光": ["頭髮與輪廓光", "Hair & rim light", "髪とリムライト"], "下装与识别范围": ["下裝與識別範圍", "Lower body & detection", "下半身と認識範囲"], "服装与材质": ["服裝與材質", "Clothing & materials", "衣服と素材"], "局部蒙版画笔": ["局部遮色片畫筆", "Local mask brush", "部分マスクブラシ"], "原片光源位置与预览": ["原片光源位置與預覽", "Original light estimates", "元の光源とプレビュー"], "左右拖动调整栏宽": ["左右拖動調整欄寬", "Drag to resize", "左右にドラッグして幅を調整"], "双击恢复默认": ["雙擊恢復預設", "Double-click to reset", "ダブルクリックで初期値に戻す"], "调整右侧调节栏宽度": ["調整右側調節欄寬度", "Resize right panel", "右パネルの幅を調整"], "全部展开": ["全部展開", "Expand all", "すべて開く"], "复制导入文件，保留相机 RAW 和原始元数据，不应用调整。": ["複製匯入檔案，保留相機 RAW 和原始元資料，不應用調整。", "Copies the original RAW file and metadata without edits.", "読み込んだファイルを複製、カメラの RAW と元のメタデータを維持、調整なし。"], "线性 DNG 包含布光结果。由 8 位工作图转换，无法恢复传感器数据。": ["線性 DNG 包含布光結果。由 8 位工作圖轉換，無法恢復傳感器資料。", "Linear DNG includes lighting edits converted from an 8-bit image. Sensor data cannot be recovered.", "リニア DNG 照明効果を含みます。元の 8 ビット画像から変換、センサーデータは復元できません。"], "无文件头 RGB 16 位小端，线性 sRGB。保留文件名中的尺寸以便重新导入。源工作图为 8 位。": ["無檔案頭 RGB 16 位小端，線性 sRGB。保留檔案名中的尺寸以便重新匯入。源工作圖為 8 位。", "Headerless 16-bit little-endian RGB in linear sRGB from an 8-bit image. Keep the dimensions in the filename for reimport.", "ヘッダーなし RGB 16 ビットリトルエンディアン、リニア sRGB。再読み込み用にファイル名のサイズを残してください。元の作業画像は 8 ビット。"]};
+const dict={"金属饰面":["金屬飾面","Metallic finish","メタリック"],"渲染质量":["渲染品質","Render quality","レンダリング品質"],"轻量":["輕量","Lightweight","軽量"],"高精度":["高精度","High precision","高精度"],"原始光照保留": ["原始光照保留", "Original light retained", "元の照明の保持率"], "估计固有色": ["估計固有色", "Estimated albedo", "推定反射色"], "估计原始光照": ["估計原始光照", "Estimated shading", "推定照明"], "估计高光": ["估計高光", "Estimated highlights", "推定ハイライト"], "降至零时，请开启灯具。分解结果为估计值。": ["降至零時，請開啟燈具。分解結果為估計值。", "At zero, turn on a light. Layers are estimates.", "0%ではライトを点灯してください。各層は推定値です。"],"光照修改器": ["光照修改器", "Light Editor", "照明エディター"], "导入照片": ["匯入照片", "Import", "写真を読み込む"], "拖入照片或点击导入": ["拖入照片或點擊匯入", "Drop a photo here or click to import", "写真をドロップするかクリックして読み込む"], "查看原图": ["查看原圖", "Original", "元の写真"], "全屏": ["全屏", "Full screen", "全画面"], "重置光照": ["重置光照", "Reset lighting", "照明をリセット"], "导出": ["匯出", "Export", "書き出し"], "批量导出": ["批量匯出", "Export all", "一括書き出し"], "仅照亮人物": ["僅照亮人物", "Subject only", "人物のみ照らす"], "查看分析结果": ["查看分析結果", "Analysis view", "解析結果"], "光照效果": ["光照效果", "Lighting", "照明効果"], "人物蒙版": ["人物遮色片", "Subject mask", "人物マスク"], "深度图": ["深度圖", "Depth map", "深度マップ"], "近白远黑": ["近白遠黑", "White near, black far", "近いほど白く、遠いほど黒い"], "表面朝向": ["表面朝向", "Surface normals", "法線マップ"], "头发蒙版": ["頭髮遮色片", "Hair mask", "髪のマスク"], "下装蒙版": ["下裝遮色片", "Lower body mask", "下半身マスク"], "蒙版画笔": ["遮色片畫筆", "Mask brush", "マスクブラシ"], "衣物蒙版": ["衣物遮色片", "Clothing mask", "衣服マスク"], "导出始终使用光照效果": ["匯出始終使用光照效果", "Exports always use the lighting view", "書き出しには常に照明効果を適用"], "三维布光台": ["三維布光台", "3D lighting", "3D照明"], "复位视角": ["復位視角", "Reset view", "視点をリセット"], "放大": ["放大", "Enlarge", "拡大"], "上下拖动调高度": ["上下拖動調高度", "Drag vertically for height", "上下にドラッグして高さを調整"], "左右拖动横移": ["左右拖動橫移", "Drag horizontally to move", "左右にドラッグして横移動"], "按住": ["按住", "Hold", "長押し"], "或切换模式调前后": ["或切換模式調前後", "or switch modes for depth", "またはモードを切り替えて前後に移動"], "拖空白旋转": ["拖空白旋轉", "Drag empty space to orbit", "空白をドラッグして回転"], "滚轮缩放": ["滾輪縮放", "Scroll to zoom", "ホイールで拡大縮小"], "橙线为照射轴": ["橙線為照射軸", "Orange shows the beam axis", "オレンジの線は光軸"], "虚线框为照片范围": ["虛線框為照片範圍", "The dashed frame marks the photo", "破線は写真の範囲"], "距离以照片长边为": ["距離以照片長邊為", "Distances assume a long edge of", "写真の長辺を"], "米估算": ["米估算", "m", "mとして距離を推定"], "原片光向": ["原片光向", "Original lighting", "元の光の方向"], "松手后更新照片": ["鬆手後更新照片", "Release to update", "離すと写真を更新"], "导入照片后自动分析光向": ["匯入照片後自動分析光向", "Light direction is estimated after import", "読み込み後に光の方向を自動解析"], "虚线为估计光向": ["虛線為估計光向", "Dashed lines show estimated directions", "破線は推定した光の方向"], "距离仅作示意": ["距離僅作示意", "Distances are illustrative", "距離は目安です"], "不参与补光": ["不參與補光", "These lights are inactive", "補助光には使われません"], "复制后从": ["複製後從", "Copies start at", "複製時は"], "亮度开始": ["亮度開始", "power", "の明るさから開始"], "添加灯具": ["添加燈具", "Add light", "ライトを追加"], "复制": ["複製", "Duplicate", "複製"], "移除": ["移除", "Remove", "削除"], "灯罩": ["燈罩", "Modifier", "アクセサリー"], "无灯罩": ["無燈罩", "Bare bulb", "裸灯"], "柔光箱": ["柔光箱", "Softbox", "ソフトボックス"], "猪嘴": ["豬嘴", "Snoot", "スヌート"], "柔光球": ["柔光球", "Lantern", "ランタン"], "反光伞": ["反光傘", "Umbrella", "アンブレラ"], "竖向长条形遮光罩": ["竪向長條形遮光罩", "Vertical stripbox", "縦型ストリップボックス"], "雷达罩": ["雷達罩", "Beauty dish", "ビューティーディッシュ"], "标准罩": ["標準罩", "Standard reflector", "標準リフレクター"], "重新对准": ["重新對準", "Re-aim", "向きをリセット"], "拖动方式": ["拖動方式", "Drag mode", "ドラッグ操作"], "横移和升降": ["橫移和升降", "Horizontal / vertical", "左右と上下"], "水平面移动": ["水平面移動", "Ground plane", "水平移動"], "贴地": ["貼地", "Floor", "床上"], "移至正后方": ["移至正後方", "Move behind", "真後ろに移動"], "灯头离地高度": ["燈頭離地高度", "Height above floor", "床からの高さ"], "添加灯具后可单独调整位置与光束": ["添加燈具後可單獨調整位置與光束", "Add a light to adjust its position and beam", "追加したライトごとに位置と光束を調整できます"], "本机离线处理": ["本機離線處理", "Offline processing", "オフライン処理"], "拖动预览区右下角调整大小": ["拖動預覽區右下角調整大小", "Drag the lower right corner to resize", "プレビュー右下をドラッグしてサイズ変更"], "作用范围": ["作用範圍", "Target", "適用範囲"], "全图": ["全圖", "Entire photo", "写真全体"], "人物": ["人物", "Subject", "人物"], "背景": ["背景", "Background", "背景"], "皮肤": ["皮膚", "Skin", "肌"], "头发": ["頭髮", "Hair", "髪"], "下半身": ["下半身", "Lower body", "下半身"], "人物优先": ["人物優先", "Subject priority", "人物優先"], "人物纵深": ["人物縱深", "Subject depth", "人物の奥行き"], "表面朝向差异": ["表面朝向差異", "Normal contrast", "法線の強調"], "前景与背景补光": ["前景與背景補光", "Foreground & background fill", "前景と背景の補助光"], "导入后自动分析人物": ["匯入後自動分析人物", "Subject detection runs after import", "読み込み後に人物を自動解析"], "环境比例只在全图模式生效": ["環境比例只在全圖模式生效", "Environment applies to the entire photo only", "環境比率は写真全体でのみ有効"], "保留环境原貌": ["保留環境原貌", "Keep original environment", "元の環境を維持"], "发丝与逆光": ["髮絲與逆光", "Hair & backlight", "髪と逆光"], "头发受光": ["頭髮受光", "Hair lighting", "髪の明るさ"], "发丝逆光": ["髮絲逆光", "Hair rim", "髪の逆光"], "衣服逆光": ["衣服逆光", "Clothing rim", "衣服の逆光"], "后方灯具自动产生轮廓光": ["後方燈具自動產生輪廓光", "Rear lights create rim light", "背後のライトは自動的に輪郭を照らします"], "头发受光控制直射和反光": ["頭髮受光控制直射和反光", "Hair lighting affects direct light and reflections", "髪の明るさは直接光と反射に影響します"], "发丝逆光可单独调整": ["髮絲逆光可單獨調整", "Adjust hair rim independently", "髪の逆光は個別に調整できます"], "下装材质": ["下裝材質", "Lower body material", "下半身の素材"], "自动识别": ["自動識別", "Auto", "自動判別"], "裤子": ["褲子", "Pants", "パンツ"], "丝绸或缎面": ["絲綢或緞面", "Silk or satin", "シルクまたはサテン"], "哑光布料": ["啞光布料", "Matte fabric", "マットな布"], "亮皮革": ["亮皮革", "Glossy leather", "光沢レザー"], "丝袜": ["絲襪", "Tights", "ストッキング"], "马油亮丝": ["馬油亮絲", "High gloss", "強い光沢"], "厚丝袜": ["厚絲襪", "Opaque tights", "厚手タイツ"], "哑光": ["啞光", "Matte", "マット"], "普通丝袜": ["普通絲襪", "Regular tights", "通常のストッキング"], "光腿": ["光腿", "Bare legs", "素足"], "编辑区域": ["編輯區域", "Edit region", "編集領域"], "下装": ["下裝", "Lower body", "下半身"], "衣物": ["衣物", "Clothing", "衣服"], "主体边缘": ["主體邊緣", "Subject edge", "被写体の輪郭"], "画笔": ["畫筆", "Brush", "ブラシ"], "补选": ["補選", "Add", "追加"], "擦除": ["擦除", "Erase", "消去"], "笔刷直径": ["筆刷直徑", "Brush diameter", "ブラシ直径"], "编辑蒙版": ["編輯遮色片", "Edit mask", "マスク編集"], "看效果": ["看效果", "Preview", "プレビュー"], "青色为已选区域": ["青色為已選區域", "Cyan marks the selection", "水色は選択領域です"], "可临时擦除": ["可臨時擦除", "to erase temporarily", "で一時的に消去"], "画笔仅作用于当前照片": ["畫筆僅作用於當前照片", "Brush edits apply to this photo only", "ブラシは現在の写真にのみ適用"], "重新导入后清除": ["重新匯入後清除", "Reimporting clears them", "再読み込みで消去されます"], "撤销": ["撤銷", "Undo", "元に戻す"], "重做": ["重做", "Redo", "やり直す"], "清空全部笔迹": ["清空全部筆跡", "Clear strokes", "すべて消去"], "蒙版范围": ["遮色片範圍", "Mask range", "マスク範囲"], "恢复智能范围": ["恢復智能範圍", "Reset to auto", "自動範囲に戻す"], "查看": ["查看", "Show", "表示"], "关闭下装蒙版": ["關閉下裝遮色片", "Hide lower body mask", "下半身マスクを隠す"], "上边界": ["上邊界", "Upper limit", "上端"], "下边界": ["下邊界", "Lower limit", "下端"], "默认由模型识别裤子": ["預設由模型識別褲子", "Auto detects pants", "パンツ"], "半裙和腿部": ["半裙和腿部", "skirts and legs", "スカートと脚を自動認識"], "连衣裙归入衣物": ["連衣裙歸入衣物", "Dresses count as clothing", "ワンピースは衣服に分類"], "移动边界可切回手动范围": ["移動邊界可切回手動範圍", "Move the limits to adjust manually", "境界を動かすと手動調整に切り替わります"], "白色区域受下装材质影响": ["白色區域受下裝材質影響", "White marks the affected area", "白い部分に下半身の素材を適用"], "灯具反光": ["燈具反光", "Reflections", "ライトの反射"], "其他衣料": ["其他衣料", "Other fabrics", "その他の生地"], "自动估计": ["自動估計", "Auto", "自動推定"], "丝绸": ["絲綢", "Silk", "シルク"], "缎面": ["緞面", "Satin", "サテン"], "亮皮": ["亮皮", "Patent leather", "エナメル"], "材质高光": ["材質高光", "Specular intensity", "素材のハイライト"], "仅作用于三维灯具": ["僅作用於三維燈具", "Only affects 3D lights", "3Dライトのみ対象"], "皮肤与头发单独计算": ["皮膚與頭髮單獨計算", "Skin and hair are separate", "肌と髪は別々に計算"], "服装选项仅影响识别到的衣料": ["服裝選項僅影響識別到的衣料", "Only detected fabric is affected", "認識された生地にのみ適用"], "先调灯的亮度": ["先調燈的亮度", "Set the light power first", "まずライトの明るさを調整し"], "再调反光": ["再調反光", "then adjust reflections", "次に反射を調整します"], "明暗层次": ["明暗層次", "Tone", "階調"], "方向布光": ["方向布光", "Directional light", "光の方向"], "自然肤光": ["自然膚光", "Natural skin", "自然な肌の光"], "导出照片": ["匯出照片", "Export photo", "写真を書き出す"], "关闭": ["關閉", "Close", "閉じる"], "导出格式": ["匯出格式", "Format", "ファイル形式"], "线性": ["線性", "Linear", "リニア"], "位": ["位", "bit", "ビット"], "原始文件": ["原始檔案", "Original file", "元のファイル"], "不含调整": ["不含調整", "Unedited", "調整なし"], "图片尺寸": ["圖片尺寸", "Image size", "画像サイズ"], "原分辨率": ["原解析度", "Original size", "元の解像度"], "自定义长边": ["自定義長邊", "Custom long edge", "長辺を指定"], "长边像素": ["長邊像素", "Long edge in pixels", "長辺のピクセル数"], "质量": ["品質", "Quality", "画質"], "保存位置": ["保存位置", "Destination", "保存先"], "选择文件夹": ["選擇資料夾", "Choose folder", "フォルダーを選択"], "浏览器下载": ["瀏覽器下載", "Browser download", "ブラウザーで保存"], "取消": ["取消", "Cancel", "キャンセル"], "确认导出": ["確認匯出", "Export", "書き出す"], "全身": ["全身", "Full body", "全身"], "上身": ["上身", "Upper body", "上半身"], "下身": ["下身", "Lower body", "下半身"], "左半身": ["左半身", "Left side", "左半身"], "左": ["左", "Left", "左"], "右": ["右", "Right", "右"], "腰胯与衣褶": ["腰胯與衣褶", "Hips and folds", "腰回りと衣服のしわ"], "面部": ["面部", "Face", "顔"], "分析场景深度": ["分析場景深度", "Analyzing scene depth", "シーンの深度を解析中"], "局部深度": ["局部深度", "Local depth", "部分深度"], "人物局部深度": ["人物局部深度", "Local subject depth", "人物の部分深度"], "融合深度与表面朝向": ["融合深度與表面朝向", "Combining depth and normals", "深度と法線を統合中"], "亮度": ["亮度", "Power", "明るさ"], "色温": ["色溫", "Temperature", "色温度"], "灯具照射范围": ["燈具照射範圍", "Beam spread", "照射範囲"], "光线硬度": ["光線硬度", "Hardness", "光の硬さ"], "环绕方位": ["環繞方位", "Azimuth", "方位角"], "仰角": ["仰角", "Elevation", "仰角"], "距画面中心": ["距畫面中心", "Distance to center", "画面中央までの距離"], "灯头偏转": ["燈頭偏轉", "Pan", "左右の向き"], "灯头俯仰": ["燈頭俯仰", "Tilt", "上下の向き"], "灯具种类": ["燈具種類", "Modifier", "ライトの種類"], "光源类型": ["光源類型", "Light type", "光源タイプ"], "常规灯": ["常規燈", "White light", "通常光"], "灯": ["燈", "light", "ライト"], "照射目标": ["照射目標", "Aim at", "照射対象"], "人物几何中心": ["人物幾何中心", "Subject center", "人物の中心"], "人物面部": ["人物面部", "Face", "人物の顔"], "灯位与方向": ["燈位與方向", "Position & aim", "位置と方向"], "未识别人物": ["未識別人物", "No subject detected", "人物を検出できません"], "使用画面中心": ["使用畫面中心", "Using image center", "写真の中央を使用"], "未识别面部": ["未識別面部", "No face detected", "顔を検出できません"], "使用人物中心": ["使用人物中心", "Using subject center", "人物の中心を使用"], "关": ["關", "Off", "オフ"], "投影浓度": ["投影濃度", "Density", "影の濃さ"], "边缘柔和度": ["邊緣柔和度", "Edge softness", "輪郭の柔らかさ"], "投影长度": ["投影長度", "Length", "影の長さ"], "远端淡化": ["遠端淡化", "Falloff", "遠方の減衰"], "接触阴影": ["接觸陰影", "Contact shadow", "接触影"], "请导入可见下半身的照片或调整范围": ["請匯入可見下半身的照片或調整範圍", "Import a photo showing the lower body or adjust the range", "下半身が写った写真を読み込むか範囲を調整してください"], "手动": ["手動", "Manual", "手動"], "估计": ["估計", "Estimate", "推定"], "请先导入能识别人物的照片": ["請先匯入能識別人物的照片", "Import a photo with a visible subject", "人物を認識できる写真を読み込んでください"], "光向证据不足": ["光向證據不足", "Uncertain lighting direction", "光の方向を推定できません"], "未标记原片灯位": ["未標記原片燈位", "No original lights marked", "元の光源位置は未表示"], "候选补光": ["候選補光", "Possible fill", "補助光候補"], "估计主光": ["估計主光", "Estimated key", "推定主光源"], "方位": ["方位", "Azimuth", "方位"], "吻合较好": ["吻合較好", "Good match", "一致度が高い"], "仅供参考": ["僅供參考", "Approximate", "参考値"], "复制为新灯": ["複製為新燈", "Copy as new light", "新規ライトとして複製"], "正面": ["正面", "Front", "正面"], "关灯": ["關燈", "Turn off", "消灯"], "开灯": ["開燈", "Turn on", "点灯"], "位置": ["位置", "Position", "位置"], "恢复当前灯具的照射范围和光线硬度": ["恢復當前燈具的照射範圍和光線硬度", "Reset spread and hardness for this light", "このライトの照射範囲と硬さを初期値に戻す"], "恢复默认": ["恢復預設", "Reset beam", "初期値に戻す"], "曝光": ["曝光", "Exposure", "露光量"], "阴影": ["陰影", "Shadows", "シャドウ"], "高光": ["高光", "Highlights", "ハイライト"], "环境光方位": ["環境光方位", "Ambient azimuth", "環境光の方位"], "下": ["下", "Down", "下"], "立体布光": ["立體布光", "Modeling", "立体感"], "轮廓光": ["輪廓光", "Rim light", "リムライト"], "预计": ["預計", "Estimated", "推定"], "处理失败": ["處理失敗", "Processing failed", "処理失敗"], "已停止": ["已停止", "Stopped", "停止しました"], "预览失败": ["預覽失敗", "Preview failed", "プレビュー失敗"], "当前照片缺少对应分析结果": ["當前照片缺少對應分析結果", "Analysis unavailable for this photo", "この写真の解析結果がありません"], "未定位到清晰人物": ["未定位到清晰人物", "No clear subject", "人物を特定できません"], "使用全图分析": ["使用全圖分析", "Using entire photo", "写真全体を解析"], "已融合局部深度": ["已融合局部深度", "Local depth merged", "部分深度を統合済み"], "采用全图估算的人物深度": ["採用全圖估算的人物深度", "Using overall depth estimate", "写真全体から人物の深度を推定"], "未获得可用的人物深度": ["未獲得可用的人物深度", "Subject depth unavailable", "人物の深度を取得できません"], "环境比例仅影响补光": ["環境比例僅影響補光", "Environment affects fill only", "環境比率は補助光にのみ影響"], "指定范围时不使用环境比例": ["指定範圍時不使用環境比例", "Environment ignored for specific targets", "範囲指定時は環境比率を使用しません"], "返回效果": ["返回效果", "Show edit", "効果に戻る"], "准备人物识别": ["準備人物識別", "Preparing subject detection", "人物認識を準備中"], "识别人物与衣物": ["識別人物與衣物", "Detecting subject and clothing", "人物と衣服を認識中"], "细化头发与材质边缘": ["細化頭髮與材質邊緣", "Refining hair and fabric edges", "髪と素材の輪郭を調整中"], "识别上衣": ["識別上衣", "Detecting tops", "トップス"], "裙裤与腿部": ["裙褲與腿部", "bottoms and legs", "ボトムスと脚を認識中"], "计算光照与遮挡": ["計算光照與遮擋", "Computing light and occlusion", "照明と遮蔽を計算中"], "长度与尺寸不符": ["長度與尺寸不符", "Size mismatch", "長さとサイズが一致しません"], "解码超时": ["解碼超時", "Decode timeout", "デコードがタイムアウトしました"], "无法启动": ["無法啓動", "Cannot start", "起動できません"], "解码器": ["解碼器", "decoder", "デコーダー"], "无法识别该相机的": ["無法識別該相機的", "Unsupported camera", "このカメラの形式を認識できません"], "数据": ["資料", "data", "データ"], "此浏览器不支持该格式或图片过大": ["此瀏覽器不支持該格式或圖片過大", "Unsupported format or image too large", "非対応の形式または画像が大きすぎます"], "保持原文件": ["保持原檔案", "Keep original", "元のファイルを維持"], "无损封装": ["無損封裝", "Lossless", "可逆形式"], "首张": ["首張", "First photo", "最初の写真"], "像素": ["像素", "px", "ピクセル"], "保持比例": ["保持比例", "Keep aspect ratio", "縦横比を維持"], "复制导入文件": ["複製匯入檔案", "Copy the imported file", "読み込んだファイルを複製"], "保留相机": ["保留相機", "keep camera", "カメラの"], "和原始元数据": ["和原始元資料", "and original metadata", "と元のメタデータを維持"], "不应用调整": ["不應用調整", "without edits", "調整なし"], "包含布光结果": ["包含布光結果", "includes lighting", "照明効果を含みます"], "由": ["由", "Converted from", "元の"], "位工作图转换": ["位工作圖轉換", "bit working image", "ビット画像から変換"], "无法恢复传感器数据": ["無法恢復傳感器資料", "Sensor data cannot be restored", "センサーデータは復元できません"], "无文件头": ["無檔案頭", "No header", "ヘッダーなし"], "位小端": ["位小端", "bit little-endian", "ビットリトルエンディアン"], "保留文件名中的尺寸以便重新导入": ["保留檔案名中的尺寸以便重新匯入", "Keep dimensions in the filename for reimport", "再読み込み用にファイル名のサイズを残してください"], "源工作图为": ["源工作圖為", "Working image depth", "元の作業画像は"], "导出当前布光效果": ["匯出當前布光效果", "Export current lighting", "現在の照明効果を書き出します"], "文件夹": ["資料夾", "Folder", "フォルダー"], "自动避开同名文件": ["自動避開同名檔案", "Avoids duplicate names", "同名ファイルを自動回避"], "浏览器下载位置": ["瀏覽器下載位置", "Browser downloads", "ブラウザーの保存先"], "当前浏览器仅支持普通下载": ["當前瀏覽器僅支持普通下載", "Browser downloads only", "このブラウザーは通常のダウンロードのみ対応"], "可在桌面版": ["可在桌面版", "Use desktop", "デスクトップ版の"], "或": ["或", "or", "または"], "中选择文件夹": ["中選擇資料夾", "to choose a folder", "でフォルダーを選択できます"], "张": ["張", "photos", "枚"], "无法选择目录": ["無法選擇目錄", "Cannot select folder", "フォルダーを選択できません"], "请检查写入授权或使用浏览器下载": ["請檢查寫入授權或使用瀏覽器下載", "Check write access or use browser downloads", "書き込み権限を確認するかブラウザーで保存してください"], "正在分析人物与深度": ["正在分析人物與深度", "Analyzing subject and depth", "人物と深度を解析中"], "读取图片": ["讀取圖片", "Reading image", "画像を読み込み中"], "生成预览": ["生成預覽", "Generating preview", "プレビューを生成中"], "渲染光照": ["渲染光照", "Rendering lights", "照明をレンダリング中"], "人物分割": ["人物分割", "Subject segmentation", "人物分割"], "人物分割不可用": ["人物分割不可用", "Subject segmentation unavailable", "人物分割を利用できません"], "请切至全图或重新导入": ["請切至全圖或重新匯入", "Select Entire photo or reimport", "写真全体に切り替えるか再読み込みしてください"], "深度遮挡已启用": ["深度遮擋已啓用", "Depth occlusion enabled", "深度による遮蔽が有効"], "平面布光": ["平面布光", "Flat lighting", "平面照明"], "导入完成": ["匯入完成", "Import complete", "読み込み完了"], "导入失败": ["匯入失敗", "Import failed", "読み込み失敗"], "导出中": ["匯出中", "Exporting", "書き出し中"], "准备导出": ["準備匯出", "Preparing export", "書き出しを準備中"], "深度状态不一致": ["深度狀態不一致", "Depth mismatch", "深度の状態が一致しません"], "渲染导出图片": ["渲染匯出圖片", "Rendering output", "出力画像を生成中"], "编码": ["編碼", "Encoding", "エンコード中"], "导出完成": ["匯出完成", "Export complete", "書き出し完了"], "已提交浏览器保存": ["已提交瀏覽器保存", "Sent to browser", "ブラウザーに保存を依頼しました"], "已保存至": ["已保存至", "Saved to", "保存先"], "已请求浏览器下载": ["已請求瀏覽器下載", "Download requested", "ダウンロードを依頼しました"], "导出失败": ["匯出失敗", "Export failed", "書き出し失敗"], "照片全屏": ["照片全屏", "Full screen", "写真を全画面表示"], "上下拖动调整窗口比例": ["上下拖動調整窗口比例", "Drag vertically to resize", "上下にドラッグしてサイズ調整"], "双击复位": ["雙擊復位", "Double-click to reset", "ダブルクリックでリセット"], "拖入照片开始布光": ["拖入照片開始布光", "Drop a photo to start", "写真をドロップして開始"], "拖动中间分隔条调整窗口比例": ["拖動中間分隔條調整窗口比例", "Drag the divider to resize", "中央の仕切りをドラッグしてサイズ調整"], "光照调节": ["光照調節", "Lighting", "照明調整"], "全部折叠": ["全部折疊", "Collapse all", "すべて閉じる"], "灯具管理": ["燈具管理", "Lights", "ライト管理"], "色相和饱和度": ["色相和飽和度", "Hue and saturation", "色相と彩度"], "色相": ["色相", "Hue", "色相"], "饱和度": ["飽和度", "Saturation", "彩度"], "面部补光": ["面部補光", "Face fill", "顔の補助光"], "拖动空白旋转视角": ["拖動空白旋轉視角", "Drag empty space to orbit", "空白をドラッグして回転"], "右键或中键平移": ["右鍵或中鍵平移", "Right or middle drag to pan", "右または中ボタンで移動"], "拖动灯具调整位置": ["拖動燈具調整位置", "Drag a light to move it", "ライトをドラッグして移動"], "按": ["按", "Press", "キー"], "调节前后": ["調節前後", "to adjust depth", "で前後に移動"], "调整灯位面板宽度": ["調整燈位面板寬度", "Resize position panel", "位置パネルの幅を調整"], "调整灯具管理宽度": ["調整燈具管理寬度", "Resize lights panel", "管理パネルの幅を調整"], "重置阴影": ["重置陰影", "Reset shadows", "影をリセット"], "作用于所有虚拟灯的背景投影": ["作用於所有虛擬燈的背景投影", "Applies to shadows from all virtual lights", "すべての仮想ライトの背景の影に適用"], "需要人物和深度识别": ["需要人物和深度識別", "Requires subject and depth detection", "人物と深度の認識が必要です"], "选择全图或背景": ["選擇全圖或背景", "Select Entire photo or Background", "写真全体または背景を選択し"], "调高前景与背景补光可看清投影": ["調高前景與背景補光可看清投影", "Increase foreground and background fill to see shadows", "前景と背景の補助光を上げると影が見えます"], "浓度为零时关闭投影": ["濃度為零時關閉投影", "Zero density disables shadows", "濃さをゼロにすると影が消えます"], "背景投影": ["背景投影", "Cast shadows", "背景の影"], "灯光距离": ["燈光距離", "Light reach", "光の到達距離"], "自动保护远景": ["自動保護遠景", "Protect distance", "遠景を自動保護"], "外景": ["外景", "Outdoor", "屋外"], "加强保护": ["加強保護", "Strong protection", "保護を強化"], "棚拍": ["棚拍", "Studio", "スタジオ"], "近墙背景": ["近牆背景", "Nearby wall", "近くの壁"], "外景模式减少天空和远处背景受光": ["外景模式減少天空和遠處背景受光", "Outdoor mode reduces light on sky and distant scenery", "屋外モードでは空と遠景への照明を抑えます"], "近墙模式关闭远景保护": ["近牆模式關閉遠景保護", "Nearby wall disables distance protection", "近くの壁では遠景保護を無効化"], "仅影响虚拟灯具": ["僅影響虛擬燈具", "Only affects virtual lights", "仮想ライトにのみ適用"], "作用范围与人物纵深": ["作用範圍與人物縱深", "Target & subject depth", "適用範囲と人物の奥行き"], "曝光与明暗层次": ["曝光與明暗層次", "Exposure & tone", "露光量と階調"], "头发与轮廓光": ["頭髮與輪廓光", "Hair & rim light", "髪とリムライト"], "下装与识别范围": ["下裝與識別範圍", "Lower body & detection", "下半身と認識範囲"], "服装与材质": ["服裝與材質", "Clothing & materials", "衣服と素材"], "局部蒙版画笔": ["局部遮色片畫筆", "Local mask brush", "部分マスクブラシ"], "原片光源位置与预览": ["原片光源位置與預覽", "Original light estimates", "元の光源とプレビュー"], "左右拖动调整栏宽": ["左右拖動調整欄寬", "Drag to resize", "左右にドラッグして幅を調整"], "双击恢复默认": ["雙擊恢復預設", "Double-click to reset", "ダブルクリックで初期値に戻す"], "调整右侧调节栏宽度": ["調整右側調節欄寬度", "Resize right panel", "右パネルの幅を調整"], "全部展开": ["全部展開", "Expand all", "すべて開く"], "复制导入文件，保留相机 RAW 和原始元数据，不应用调整。": ["複製匯入檔案，保留相機 RAW 和原始元資料，不應用調整。", "Copies the original RAW file and metadata without edits.", "読み込んだファイルを複製、カメラの RAW と元のメタデータを維持、調整なし。"], "线性 DNG 包含布光结果。由 8 位工作图转换，无法恢复传感器数据。": ["線性 DNG 包含布光結果。由 8 位工作圖轉換，無法恢復傳感器資料。", "Linear DNG includes lighting edits converted from an 8-bit image. Sensor data cannot be recovered.", "リニア DNG 照明効果を含みます。元の 8 ビット画像から変換、センサーデータは復元できません。"], "无文件头 RGB 16 位小端，线性 sRGB。保留文件名中的尺寸以便重新导入。源工作图为 8 位。": ["無檔案頭 RGB 16 位小端，線性 sRGB。保留檔案名中的尺寸以便重新匯入。源工作圖為 8 位。", "Headerless 16-bit little-endian RGB in linear sRGB from an 8-bit image. Keep the dimensions in the filename for reimport.", "ヘッダーなし RGB 16 ビットリトルエンディアン、リニア sRGB。再読み込み用にファイル名のサイズを残してください。元の作業画像は 8 ビット。"]};
 const langs=['zh-Hans','zh-Hant','en','ja'];
 let index=0;
 try{index=Math.max(0,langs.indexOf(localStorage.getItem('lightEditor.locale')))}catch{}
