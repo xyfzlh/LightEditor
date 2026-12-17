@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光照修改器 0.0.1 demo</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#101315;color:#ecedea;font:14px/1.6 system-ui;max-width:1800px;padding:2vw}header,label,footer{display:flex;align-items:center;gap:12px;justify-content:space-between}header{margin-bottom:18px}strong{font-size:21px}small,p{color:#a7b5bc}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}section,aside{min-width:0}aside,footer{background:#1b2024;border-radius:15px;padding:18px}#stage{position:relative;background:#090b0d;display:grid;place-items:center;height:72vh;width:100%;max-width:100%;min-height:220px;resize:both;overflow:hidden;border:1px solid #364045;border-radius:14px}canvas{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}button,select{color:inherit;font:inherit;border:1px solid #404a51;background:#262d32;border-radius:9px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45}#save,#open{background:#89c8ff;color:#201c17;font-weight:bold}input{accent-color:#89c8ff}input[type=range]{width:100%;margin:5px 0 14px}output{color:#89c8ff;font-variant-numeric:tabular-nums}footer{margin-top:10px;flex-wrap:wrap}h3{margin:12px 0}#msg{overflow-wrap:anywhere}#stage:fullscreen{width:100%!important;height:100%!important} @media(max-width:800px){main{display:block}#stage{height:44vh}aside{margin-top:12px}}
-</style>
+input[type=range]{touch-action:none}</style>
 <header><strong>光照修改器 <small>0.0.1 demo</small></strong><button id=open>导入照片</button></header>
 <input hidden id=file type=file accept="image/*,.dng,.nef,.nrw,.arw,.srf,.sr2,.cr2,.cr3,.crw,.raf,.orf,.rw2,.pef,.ptx,.srw,.3fr,.fff,.iiq,.rwl,.erf,.mos,.mef,.kdc,.dcr,.mrw,.x3f,.raw" multiple>
 <main><section><div id=stage><span id=hint>拖入照片或点击导入</span><canvas id=view></canvas></div>
@@ -871,7 +871,8 @@ function lens31(light,W,H,A){
   }
  }
 }
-function optics29(canvas,A){
+function optics29(canvas,A){const job=optics34(canvas,A);while(!job.next().done){}}
+function* optics34(canvas,A){
  const w=canvas.width,h=canvas.height,groups=['bloom','glow'].filter(id=>val(id+'Power')>0);
  if(!groups.length&&!val("veil31")&&!val("ghost31"))return;
  const scale=Math.min(1,(draft25?180:640)/Math.max(w,h)),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
@@ -893,6 +894,7 @@ function optics29(canvas,A){
   const radius=Math.max(1,Math.round(get('Radius')*Math.max(W,H)*.01));
   const signal=light.map(()=>new Float32Array(n));
   for(let i=0;i<n;i++){
+   if(!(i&8191))yield;
    const j=i*4,L=(.213*src[j]+.715*src[j+1]+.072*src[j+2])/255;
    if(L<=t-knee)continue;
    const excess=clip((L-t+knee)/(1-t+knee));
@@ -901,6 +903,7 @@ function optics29(canvas,A){
    for(let c=0;c<3;c++)signal[c][i]=gate*Math.max(0,gray+sat*(decode27[src[j+c]]-gray))
   }
   for(let c=0;c<3;c++){
+   yield;
    const gauss=(a,r)=>blur(blur(blur(a,W,H,r),W,H,r),W,H,r);
    const near=gauss(signal[c],radius),far=gauss(near,2*radius);
    const tint=1+(1-c)*warm*.65;
@@ -914,6 +917,7 @@ function optics29(canvas,A){
  for(let top=0;top<h;top+=192){
   const part=dest.getImageData(0,top,w,Math.min(192,h-top)),p=part.data;
   for(let j=0;j<p.length;j+=4){
+   if(!(j&16383))yield;
    const i=j/4,x=i%w,y=top+Math.floor(i/w),m=mask(x,y,w,h);
    if((!m&&(zone||!lens))||!p[j+3])continue;
    for(let c=0;c<3;c++){
@@ -1227,20 +1231,20 @@ function init254(){
 function init253(){init254();
  $('lower253').onchange=()=>{show253();refresh()};
  for(const id of ['waist253','foot253']){
-  $(id).oninput=()=>{if(val('foot253')<val('waist253')+5)$(id).value=id==='waist253'?val('foot253')-5:val('waist253')+5;show253();clearTimeout(pending251);pending251=setTimeout(refresh,140)};
+  $(id).oninput=()=>{if(val('foot253')<val('waist253')+5)$(id).value=id==='waist253'?val('foot253')-5:val('waist253')+5;show253();clearTimeout(pending251);queue25()};
   $(id).onchange=refresh
  }
  $('auto257').onclick=()=>{$('waist253').value=48;$('foot253').value=96;show253();refresh()};
  $('mask253').onclick=()=>{original=false;$('compare').textContent='查看原图';$('inspect').selectedIndex=$('inspect').selectedIndex===5?0:5;refresh()}
 }
 
-function field(A,W,H){
+function* field(A,W,H){
  const active=lamps.filter(l=>l.on&&l.power);
  if(!active.length)return null;
- const res=draft25?96:!quality27()?Math.min(384,Math.max(120,W,H)):Math.min(Math.max(160,W,H),(A.depth16?.focus?Math.min(896,Math.max(672,A.depth16.w,A.depth16.h)):518)),cache=draft25?'quick25':'full25';
+ const res=draft25?Math.min(80,Math.ceil(Math.max(W,H)*.63)):!quality27()?Math.min(384,Math.max(120,W,H)):Math.min(Math.max(160,W,H),(A.depth16?.focus?Math.min(896,Math.max(672,A.depth16.w,A.depth16.h)):518)),cache=draft25?'quick25':'full25';
  const stationary=active.filter(l=>l!==lamps[selected]),moving=active.filter(l=>l===lamps[selected]);
- if(!stationary.length||!moving.length)return compute25(A,W,H,active,res,cache);
- const fixed=compute25(A,W,H,stationary,res,cache+'fixed'),one=compute25(A,W,H,moving,res,cache+'one');
+ if(!stationary.length||!moving.length)return yield* compute25(A,W,H,active,res,cache);
+ const fixed=yield* compute25(A,W,H,stationary,res,cache+'fixed'),one=yield* compute25(A,W,H,moving,res,cache+'one');
  if(A[cache+'sum']?.one===one&&A[cache+'sum'].fixed===fixed)return A[cache+'sum'];
  const maps=one.maps.map((m,k)=>{const a=m.slice(),b=fixed.maps[k];for(let i=0;i<a.length;i++)a[i]+=b[i];return a});
  return A[cache+'sum']={maps,w:one.w,h:one.h,one,fixed}
@@ -1279,7 +1283,7 @@ function balanceFace30(maps,A,w,h,head,gain){
   }
  }
 }
-function compute25(A,W,H,active,res,cache){
+function* compute25(A,W,H,active,res,cache){
  const residualMix=val('residual28')*.01;
  const features28=new Float32Array(7),pred28=[0];
  if(!active.length)return null;
@@ -1303,6 +1307,7 @@ function compute25(A,W,H,active,res,cache){
  if(D&&!D.z22)D.z22=[blur(D.depth,D.w,D.h,1)];
  const maps=Array.from({length:7},()=>new Float32Array(w*h));
  for(let i=0;i<w*h;i++){
+  if(!(i&255))yield;
   const x=i%w,y=Math.floor(i/w),read=t=>interpolate([t],D.w,D.h,w,h,x,y,0);
   const X=(2*x+1-w)/res,Y=(h-2*y-1)/res,Z=D?(read(D.depth)-.5)*.56:0,conf=D?read(D.conf191[0]):0;
   const nx=D?read(D.nx)*conf:0,ny=D?-read(D.ny)*conf:0,nz=Math.sqrt(Math.max(.04,1-nx*nx-ny*ny)),edge=A.edge?interpolate(A.edge,A.w,A.h,w,h,x,y,0):0;
@@ -1498,16 +1503,23 @@ function queue25(){
   if(t-stamp25<16){queue25();return}
   stamp25=t;draft25=true;
   try{
-   const {raw25,canvas25}=fast25,d=new ImageData(raw25.data.slice(),raw25.width,raw25.height);
+   const start=performance.now(),{canvas25}=fast25,raw25=fast25.lite?fast25.small:fast25.raw25;
+   if(canvas25.width!==raw25.width||canvas25.height!==raw25.height){canvas25.width=raw25.width;canvas25.height=raw25.height}
+   const d=fast25.buffer??=new ImageData(raw25.width,raw25.height);
+   d.data.set(raw25.data);
    render(d.data,d.width,0,d.height,targetMap);
    ctx(canvas25).putImageData(d,0,0);optics29(canvas25,targetMap);
    const view=$('view'),g=ctx(view);g.clearRect(0,0,view.width,view.height);g.drawImage(canvas25,0,0,view.width,view.height)
+   const cost=performance.now()-start;
+   if(!fast25.lite&&cost>32||fast25.lite&&cost<8){
+    fast25.lite=!fast25.lite;fast25.buffer=null
+   }
   }finally{draft25=false}
  })
 }
 function settle25(){
- clearTimeout(timer25);cancelAnimationFrame(paint25);paint25=0;
- timer25=setTimeout(()=>{if(!busy&&!drag?.hit&&!sliding10)refresh()},120)
+ clearTimeout(timer25);
+ timer25=setTimeout(()=>{if(!busy&&!drag?.hit&&!sliding10)refresh()},190)
 }
 
 function drawRig(){
@@ -1538,7 +1550,16 @@ function drawRig(){
  })
 
 }
-let rigFrame10=0;function updateRig(quick=false){
+let rigFrame10=0;let sync34=0;
+function updateRig(quick=false){
+ if(quick){
+  queue25();
+  if(!sync34)sync34=requestAnimationFrame(()=>{sync34=0;syncRig34(true)});
+  return
+ }
+ cancelAnimationFrame(sync34);sync34=0;syncRig34(false)
+}
+function syncRig34(quick){
  const l=lamps[selected];$('editor').hidden=!l;
  if($('fixture15')?.style)$('fixture15').hidden=!l
  $('emptyRig').hidden=!!l;
@@ -1547,7 +1568,7 @@ let rigFrame10=0;function updateRig(quick=false){
  for(const [id,[name,min,max,step,unit]] of Object.entries(spec)){$(id).value=l[id];$(id+'Out').value=+l[id].toFixed(id==='dist'?2:1)+unit}
  $('height252').value=clip(1+fixture(l).p[1],0,5.99);$('heightV').value=val('height252').toFixed(2)+' m';
  $('coords').textContent='位置 X / Y / Z　'+fixture(l).p.map(x=>x.toFixed(2)).join('　')+' m'}
- if(quick){if(!rigFrame10)rigFrame10=requestAnimationFrame(()=>{rigFrame10=0;drawRig()})}else drawRig();cancelAnimationFrame(frame);clearTimeout(timer25);if(quick){queue25();if(!drag?.hit)timer25=setTimeout(settle25,150)}else{cancelAnimationFrame(paint25);paint25=0;frame=requestAnimationFrame(refresh)}
+ if(quick){if(!rigFrame10)rigFrame10=requestAnimationFrame(()=>{rigFrame10=0;drawRig()})}else drawRig();cancelAnimationFrame(frame);clearTimeout(timer25);if(quick){if(!drag?.hit&&!sliding10)settle25()}else{cancelAnimationFrame(paint25);paint25=0;frame=requestAnimationFrame(refresh)}
 }
 function place252(l,x,y,z){
  y=clip(y,-1,4.99);
@@ -1747,15 +1768,20 @@ function scatter27(maps,A,w,h,res){
 const decode27=Float32Array.from({length:256},(_,i)=>linear27(i/255));
 function linear27(x){return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}
 function encode27(x){return 255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)}
-function render(data,w,top,fullH,A){
+// Export and drag drafts drain the same renderer synchronously.
+function render(...args){
+ const job=render34(...args);while(!job.next().done){}
+}
+function* render34(data,w,top,fullH,A){
  const remove=(100-val('keepLight'))/100,ex=val('ex')/100,sh=val('sh')/100,hi=val('hi')/100,k=val('amount16')*.0027,rim=val('rim')*.003,zone=$('zone').selectedIndex;
  update253(A);if(zone&&(!A.maps||zone===5&&!A.lower?.valid))return;
- adjust251(A);const F=field(A,w,fullH),reach=F?reach19(A):null;if(!(remove||ex||sh||hi||k||rim||F))return;
+ adjust251(A);const F=yield* field(A,w,fullH),reach=F?reach19(A):null;if(!(remove||ex||sh||hi||k||rim||F))return;
  const D=light16(A),a=val('angle16')*Math.PI/180,u=Math.cos(a),v=Math.sin(a),env=val('env251')/100;
  const contrast31=val('lc31')/100,fire31=val('fire31')/100,spill31=val('clip31')/100;
  const work=new Float32Array(data),rgb=new Float32Array(3),natural=$('natural191').checked;
  const gains=quality27()?2:0,metal=$("fabric").selectedIndex===4;
  for(let i=0,j=0;i<data.length;i+=4,j++){
+  if(!(j&1023))yield;
   const x=j%w,y=top+Math.floor(j/w),sample=(m,t,n=0)=>interpolate(m,t.w,t.h,w,fullH,x,y,n);
   const bg=A.maps?sample(A.maps,A):0,person=smooth(.13,.86,1-bg);
   const weight=clip(zone===0?(A.hasPerson&&A.maps?env+(1-env)*person:1):zone===1?person:zone===2?bg:zone===5?sample(A.lower.mask,A):sample(A.maps,A,zone===4?3:1));
@@ -1806,6 +1832,7 @@ function render(data,w,top,fullH,A){
   for(let c=0;c<3;c++)work[i+c]=data[i+c]+weight*(encode27(rgb[c]*balance)-data[i+c])
  }
  for(let i=0,j=0;i<data.length;i+=4,j++){
+  if(!(j&16383))yield;
   let hash=Math.imul(j%w+1,0x9e3779b1)^Math.imul(top+Math.floor(j/w)+1,0x85ebca77);
   const d=((hash^(hash>>>16))>>>0)/4294967296;
   for(let c=i;c<i+3;c++)if(Math.abs(work[c]-data[c])>.0001)data[c]=Math.floor(work[c]+d)
@@ -1848,10 +1875,40 @@ function refresh(){
  if(busy||!raw||original||$('inspect').selectedIndex)return refreshNow256();
  requestAnimationFrame(()=>{
   if(id!==preview256||busy||live258)return;
-  try{refreshNow256()}catch(e){$('msg').textContent='预览失败 '+e.message}
+  try{refreshNow256(id)}catch(e){$('msg').textContent='预览失败 '+e.message}
  })
 }
-function refreshNow256(){
+// Yield to input between slices. Discard obsolete frames before touching the canvas.
+function refine34(id,d){
+ function* finish(){
+  yield* render34(d.data,d.width,0,d.height,targetMap);
+  if(!['bloomPower','glowPower','veil31','ghost31'].some(k=>val(k)>0))return null;
+  const temp=document.createElement('canvas');temp.width=d.width;temp.height=d.height;
+  ctx(temp).putImageData(d,0,0);
+  yield* optics34(temp,targetMap);
+  return temp
+ }
+ const job=finish();
+ function step(){
+  if(id!==preview256||busy||live258||original||$('inspect').selectedIndex)return;
+  try{
+   const until=performance.now()+7;
+   do{
+    const result=job.next();
+    if(result.done){
+     const g=ctx($('view'));
+     if(result.value){g.clearRect(0,0,d.width,d.height);g.drawImage(result.value,0,0)}
+     else g.putImageData(d,0,0);
+     return
+    }
+   }while(performance.now()<until);
+   if(globalThis.scheduler?.yield)globalThis.scheduler.yield().then(step);
+   else setTimeout(step,0)
+  }catch(e){$('msg').textContent='预览失败 '+e.message}
+ }
+ step()
+}
+function refreshNow256(id){
  update253(targetMap);show253();adjust251(targetMap);if(!busy)label251();
  for(const id in sliders)$(id+'V').value=$(id).value+(id==='angle16'?'°':'');
  if(!raw)return;
@@ -1872,7 +1929,7 @@ function refreshNow256(){
     else d.data[j*4]=d.data[j*4+1]=d.data[j*4+2]=255*(mode===1?smooth(.13,.86,1-a):a)
    }
   }else $('msg').textContent='当前照片缺少对应分析结果'
- }else if(!original)render(d.data,d.width,0,d.height,targetMap);
+ }else if(!original){if(id!==undefined)return refine34(id,d);render(d.data,d.width,0,d.height,targetMap)}
  ctx($('view')).putImageData(d,0,0);if(!original&&!mode)optics29($('view'),targetMap)
 }
 function reset(){for(const id in sliders)$(id).value=id==='angle16'?-135:0;original=false;$('compare').textContent='查看原图';refresh()}
@@ -1922,7 +1979,7 @@ function queue258(id){
 function end258(){
  if(!live258)return;
  live258='';cancelAnimationFrame(raf258);raf258=0;
- if(!busy)refreshNow256()
+ if(!busy){queue25();settle25();if(original||$('inspect').selectedIndex)refresh()}
 }
 document.addEventListener?.('pointerdown',e=>{if(e.target.type==='range')quiet258()},true);
 globalThis.addEventListener?.('blur',end258);
@@ -2211,7 +2268,7 @@ async function load(list){
  
  await step256('生成预览',80,88);
  raw=paint(b,matchMedia('(pointer:coarse)').matches?900:1300,$('view'));img?.close();img=b;targetMap=A;files=list;
- const canvas25=document.createElement('canvas');fast25={raw25:paint(b,164,canvas25),canvas25};show25();cards13(true);drawRig();
+ const canvas25=document.createElement('canvas');fast25={raw25:paint(b,128,canvas25),canvas25,small:paint(b,72),lite:true};show25();cards13(true);drawRig();
  $('inspect').selectedIndex=0;if(!A.maps)$('rim').value=0
  $('hint').hidden=true;$('batch').hidden=list.length<2;await step256('渲染光照',89,100);original=false;$('compare').textContent='查看原图';refresh();
  $('msg').textContent=list[0].name+' · '+b.width+' × '+b.height+' · '+(A.maps?parserMode+' 人物分割':'人物分割不可用，请切至全图或重新导入')+' · '+(A.depth16?'深度遮挡已启用':'平面布光')+' · '+list.length+' 张'
@@ -2254,7 +2311,7 @@ document.addEventListener?.('pointerdown',e=>{
  sliding10=true;clearTimeout(timer25);clearTimeout(pending251);++preview256
 },true);
 function release10(){if(sliding10){sliding10=false;if(!live258)settle25()}}
-for(const evt of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(evt,release10);
+for(const evt of ['pointerup','pointercancel','blur','lostpointercapture'])globalThis.addEventListener?.(evt,release10);
 $('env251').oninput=()=>{label251();clearTimeout(timer25);queue25()};
 $('env251').onchange=settle25;
 if(document.querySelector){
