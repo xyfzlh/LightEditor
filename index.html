@@ -2562,4 +2562,41 @@ p.addEventListener('touchmove',e=>{if(e.touches.length===2&&dist){e.preventDefau
 p.addEventListener('touchend',()=>dist=0);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
 })();
-</script></body></html>
+</script><style>
+#stage{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage.holdOriginal #view{visibility:hidden}
+#stage:not(.holdOriginal) #sourcePreview{display:none}
+@media(max-width:950px),(any-pointer:coarse){
+body input[type=range]{height:48px!important;min-height:48px;flex-shrink:0;margin-block:0;touch-action:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent}
+body input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px}
+body input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;box-shadow:0 1px 5px #0009}
+body input[type=range]::-moz-range-track{height:6px;border-radius:6px}
+body input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%}
+}
+</style>
+<script>
+(()=>{
+ const area=document.getElementById('stage'),source=document.createElement('canvas');
+ source.id='sourcePreview';source.setAttribute('aria-hidden','true');area.append(source);
+ let held=null,previous;
+ function end(e){
+  if(held===null||(e?.pointerId!=null&&held!==e.pointerId))return;
+  held=null;area.classList.remove('holdOriginal');
+ }
+ area.addEventListener('pointerdown',e=>{
+  if(!raw||busy||original||held!==null||!e.isPrimary||e.button!==0||
+     document.getElementById('inspect').selectedIndex===6||e.target.closest('button,input,select,a'))return;
+  if(previous!==raw){
+   source.width=raw.width;source.height=raw.height;
+   source.getContext('2d').putImageData(raw,0,0);previous=raw;
+  }
+  area.setPointerCapture(e.pointerId);held=e.pointerId;area.classList.add('holdOriginal');
+ });
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(ev,end);
+ for(const ev of ['blur','pagehide','resize'])window.addEventListener(ev,end);
+ for(const ev of ['visibilitychange','fullscreenchange'])document.addEventListener(ev,end);
+ document.getElementById('leave').addEventListener('click',end);
+ area.addEventListener('contextmenu',e=>{if(raw)e.preventDefault()});
+})();
+</script>
+</body></html>
