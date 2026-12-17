@@ -1198,6 +1198,38 @@ function field(A,W,H){
 }
 const calibration14=[[1.0016, 1.0798, 1.1299], [0.9868, 1.0564, 0.692], [0.9602, 1.0334, 0.58], [1.0505, 1.1326, 0.927], [1.1927, 0.9869, 1.1457], [1.38, 0.9856, 0.6155], [1.0626, 0.9801, 0.9668], [0.6585, 1.32, 1.2132]];
 const residualNet28=[[[0.061167, 0.6584523, -0.2024283, -1.7071031, -1.4939512, 0.729635, -0.5703839, -0.634672, -0.3928774, -0.2374764, -0.9813787, 0.0475172], [-2.2640045, 1.4988232, 0.7645639, 0.5501491, -0.3955882, -0.3043338, -0.3560934, -0.4003136, 0.3844148, 0.4775638, -0.1125169, -0.3006425], [-0.3243895, 0.0881806, -0.257355, -0.4165968, -0.299453, 0.7141601, 0.0056561, 0.4349162, 0.9261852, -0.1654853, 0.2363549, 1.082635], [0.331837, 0.1858382, -0.6080884, -0.9360406, -0.3217711, -0.7667561, 0.1893852, 0.3474396, 0.7520492, -0.2516447, -0.1016668, -0.8941154], [1.4167677, -0.0013583, -0.1749928, 0.4408461, -0.4764652, -0.4087871, 0.0971449, 0.0238476, 0.1379039, 0.3103615, -0.9464283, -0.0647764], [1.3961726, -0.7496212, -0.0882333, 0.9721419, 0.1362058, -0.126072, 0.0530436, -0.3088236, -0.9670474, 1.0278126, -1.1596558, 0.6884693], [-0.0379046, 2.3349628, -2.7095763, 1.1489785, -0.5259063, -0.8023091, -0.952469, -1.7586302, 0.8427012, 1.4076275, -0.7442195, 0.606762]], [0.1992234, 0.0089619, -0.435024, 0.7739433, 1.7088739, -0.2426776, 0.0035885, 0.5108862, 0.3505528, -1.2968273, 0.4179595, -0.0144097], [[-0.5855546], [-1.3105695], [1.1632316], [-1.0374672], [0.8357775], [0.3640567], [0.773086], [1.144935], [0.2242118], [-0.9720303], [-1.2982447], [-0.244328]], [-0.2656798]];
+// Filter irradiance only. Normalized face weights exclude bright backgrounds and hair.
+function balanceFace30(maps,A,w,h,head,gain){
+ if(!head?.face||!A.maps?.[4])return;
+ const mask=new Float32Array(w*h);
+ let x0=w,y0=h,x1=-1,y1=-1;
+ for(let i=0;i<mask.length;i++){
+  const x=i%w,y=Math.floor(i/w);
+  const f=interpolate(A.maps,A.w,A.h,w,h,x,y,4);
+  if(f<=.025)continue;
+  mask[i]=smooth(.025,.78,f)*clip(1-interpolate(A.maps,A.w,A.h,w,h,x,y,3));
+  x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+ }
+ if(x1<x0)return;
+ const W=x1-x0+1,H=y1-y0+1,ids=new Uint32Array(W*H);
+ for(let i=0;i<ids.length;i++)ids[i]=(y0+Math.floor(i/W))*w+x0+i%W;
+ const weight=Float32Array.from(ids,i=>mask[i]);
+ const radius=Math.min(head.radius*w/A.w,.48*Math.min(W,H),.16*Math.max(w,h));
+ const pass=(a,r)=>blur(blur(a,W,H,r),W,H,r);
+ const local=Math.max(1,Math.round(.14*radius)),wide=Math.max(1,Math.round(.86*radius));
+ const near=pass(weight,local),far=pass(weight,wide);
+ for(let c=0;c<3;c++){
+  const src=maps[c],lit=Float32Array.from(ids,(i,j)=>src[i]*weight[j]);
+  const soft=pass(lit,local),fill=pass(lit,wide);
+  for(let j=0;j<ids.length;j++){
+   if(!weight[j]||near[j]<.03||far[j]<.02)continue;
+   const i=ids[j],v=src[i],avg=fill[j]/far[j];
+   const base=v+.52*(soft[j]/near[j]-v);
+   const bounced=(.13+.33*gain)*(avg-base)+.38*gain*avg;
+   src[i]=Math.max(0,v+weight[j]*smooth(.03,.48,near[j])*(base+bounced-v))
+  }
+ }
+}
 function compute25(A,W,H,active,res,cache){
  const residualMix=val('residual28')*.01;
  const features28=new Float32Array(7),pred28=[0];
@@ -1226,7 +1258,8 @@ function compute25(A,W,H,active,res,cache){
   const X=(2*x+1-w)/res,Y=(h-2*y-1)/res,Z=D?(read(D.depth)-.5)*.56:0,conf=D?read(D.conf191[0]):0;
   const nx=D?read(D.nx)*conf:0,ny=D?-read(D.ny)*conf:0,nz=Math.sqrt(Math.max(.04,1-nx*nx-ny*ny)),edge=A.edge?interpolate(A.edge,A.w,A.h,w,h,x,y,0):0;
   const m=read24(A,w,h,x,y,kind);
-  const face13=A.maps?.[4]?smooth(.04,.74,interpolate(A.maps,A.w,A.h,w,h,x,y,4))*faceGain13:0;
+  const face30=head18?.face?smooth(.03,.78,interpolate(A.maps,A.w,A.h,w,h,x,y,4))*(1-m.hair):0;
+  const face13=face30*faceGain13;
   const person13=A.hasPerson&&A.maps?smooth(.12,.85,1-interpolate(A.maps,A.w,A.h,w,h,x,y,0)):1;
   const sampleEdge=k=>A.rims?.[k]?interpolate(A.rims,A.w,A.h,w,h,x,y,k):0;
   const ox=sampleEdge(0),oy=sampleEdge(1),thin=sampleEdge(2),wide=sampleEdge(3);
@@ -1268,7 +1301,8 @@ function compute25(A,W,H,active,res,cache){
    beam*=1+(spill14-1)*(1-person13);
    const top18=crown*smooth(.27,.91,dy/r);
    const cos0=(dx*nx+dy*ny+dz*nz)/r;
-   const cos=cos0+top18*Math.max(0,dy/r-cos0);
+   const front30=face30*smooth(.02,.74,dz/r);
+   const cos=cos0+top18*Math.max(0,dy/r-cos0)+.34*front30*(dz/r-cos0);
    const facing=smooth(-.22,.45,dz/r),width=.015+soft*.52*wrap14/(1+r*.45),surface=clip(.5*(cos+Math.hypot(cos,width)))*(.99-.11*soft)+(.01+.11*soft)*wrap14*facing;
    let vis=1;
    if(D&&beam>.001){
@@ -1279,6 +1313,7 @@ function compute25(A,W,H,active,res,cache){
      cast+=bg?cast11(P,{p},X,Y,Z,(D.focus.mid-.5)*.56,size*wrap14*(l.samples.length>1?.62:1),options11):1
     }
     self/=l.samples.length;cast/=l.samples.length;
+    self+=front30*(.28+.26*(1-l.hard))*(1-self);
     vis=1-clip((1-(self+(cast-self)*bg))*(.36+.94*l.hard));vis+=top18*.5*(1-vis)
    }
 
@@ -1296,7 +1331,7 @@ function compute25(A,W,H,active,res,cache){
     const trust=smooth(.08,.45,r);
     diffuse28=Math.max(0,surface+residualMix*trust*clip(pred28[0]/8,-.22,.22))
    }
-   const shaped=diffuse28*(1+relief*.32*(surface-.52))*(1+face13*.94*facing)+face13*.09*facing;
+   const shaped=diffuse28*(1+relief*.32*(surface-.52))*(1+face13*.14*facing)+face13*.09*front30;
    const incidence=.028*l.power*beam/(s+size*size+.12);
    const rear=smooth(.015,.55,-l.p[2]/l.dist);
    const offset=Math.hypot(l.p[0],l.p[1])/l.dist;
@@ -1307,7 +1342,7 @@ function compute25(A,W,H,active,res,cache){
    const clothEdge=.36*thin+.12*wide+.52*clothCurve*wide**.35;
    const lowerRim=[1,1.2,.75,1.36,1.34,.63,.92,.72][k253];
    const rim=incidence*rear*wrap*(hairBack*m.hair*fiber*1.18+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*.78);
-   const specBase28=surface*(1+relief*.32*(surface-.52))*(1+face13*.94*facing)+face13*.09*facing;
+   const specBase28=surface*(1+relief*.32*(surface-.52))*(1+face13*.14*facing)+face13*.09*front30;
    const strength=incidence*hairMix*(shaped*vis+edge*(1-facing)*.65*(1-rear)*smooth(-.25,.52,(dx*nx+dy*ny)/r+.12));
    let shine=high27?brdf27(m,nx,ny,nz,dx,dy,dz,r,cos,size,lowerMix,k253)*gloss:gloss&&beam>.001?((1-lowerMix)*highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size)+lowerMix*lower253(m,nx,ny,nz,dx,dy,dz,r,cos,size,k253))*gloss:0;
    if(m.hair>.01&&beam>.001&&gloss){
@@ -1323,6 +1358,7 @@ function compute25(A,W,H,active,res,cache){
   }
  }
  if(!draft25&&$('natural191').checked)scatter27(maps,A,w,h,res);
+ balanceFace30(maps,A,w,h,head18,faceGain13);
  return A[cache]={key,w,h,maps}
 }
 function estimate25(A,im){
