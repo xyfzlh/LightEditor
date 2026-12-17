@@ -1396,9 +1396,11 @@ function compute25(A,W,H,active,res,cache){
    // Store incident energy separately from reflected light, additive across cached lamps.
    maps[6][i]+=incidence*(.50+.84*rear);
    const grazing=clip(1-nz), transmission=wrap*(.64*wide+.21*thin+.15*grazing);
-   const skinRim=rear*transmission*m.skin*(.42-.25*face30);
+   // Keep the face softer than the shoulders and exposed limbs.
+   const strong33=person13*smooth(.20,2.25,incidence);
+   const skinRim=rear*transmission*m.skin*(.42-.25*face30+strong33*(.74-.43*face30));
    const silk=rear*wrap*(.28*wide+.14*hairCurve+.16*top18+.18*smooth(.02,.54,alignment))*(.75+.35*m.fold);
-   const rim=incidence*(skinRim+hairBack*m.hair*silk)+incidence*rear*wrap*(hairBack*m.hair*fiber*2.1+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*(.78+.48*m.satin+.26*m.fold));
+   const rim=incidence*(skinRim+hairBack*m.hair*silk)+incidence*rear*wrap*(hairBack*m.hair*fiber*2.1+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*(.78+.48*m.satin+.26*m.fold+strong33*(.42+.28*m.satin)));
    const specBase28=surface*(1+relief*.32*(surface-.52))*(1+face13*.14*facing)+face13*.09*front30;
    const strength=incidence*hairMix*(shaped*vis+edge*(1-facing)*.65*(1-rear)*smooth(-.25,.52,(dx*nx+dy*ny)/r+.12));
    let shine=high27?brdf27(m,nx,ny,nz,dx,dy,dz,r,cos,size,lowerMix,k253)*gloss:gloss&&beam>.001?((1-lowerMix)*highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size)+lowerMix*lower253(m,nx,ny,nz,dx,dy,dz,r,cos,size,k253))*gloss:0;
@@ -1407,8 +1409,21 @@ function compute25(A,W,H,active,res,cache){
     const strand=strand29(m,nx,ny,nz,dx,dy,dz,r,size,cos);
     shine+=blend*(gloss*strand-shine)
    }
+   // Broad skin reflection and fold highlights share the lamp's visibility and hue.
+   const body33=m.skin*(1-lowerMix)+lowerMix*(k253===7?1:0);
+   const cloth33=m.cloth*(1-lowerMix)+lowerMix*(k253===7?0:1);
+   const gloss33=clip((1-lowerMix)*(m.satin+.9*m.patent+m.metal)+lowerMix*([1,3,4].includes(k253)?1:0));
+   const diffuse33=1+strong33*(body33*(.39-.15*face30)+cloth33*.46);
+   if(strong33>0&&gloss>0&&cos0>0&&(body33+cloth33)>.001){
+    const nh33=clip((cos0+nz)/Math.sqrt(Math.max(.0001,2+2*dz/r)));
+    const broad33=nh33**(12-7*soft);
+    const band33=nh33**(42-27*soft);
+    shine+=strong33*gloss*smooth(0,.38,cos0)*(
+     body33*(1-.42*face30)*(.32*broad33+.36*band33)+
+     cloth33*(.12*broad33+gloss33*(.22*broad33+.58*band33))*(.72+.68*m.fold))
+   }
    for(let c=0;c<3;c++){
-    const f=strength*l.rgb[c];
+    const f=strength*l.rgb[c]*diffuse33;
     maps[c][i]+=f*((1-lowerMix)*(1-.12*m.skin-.14*m.cloth*m.patent-.72*m.metal)+lowerMix*[1,.94,1,.79,.85,.97,.92,.88][k253]);
     maps[c+3][i]+=(residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*(shine*glint14+.19*top18)+rim*l.rgb[c]
    }
@@ -1762,6 +1777,8 @@ function render(data,w,top,fullH,A){
   // Compress incident energy before multiplying by albedo to retain midtone detail.
   const boost=(1+contrast31*(.54+.27*lit/(1+lit)))/Math.sqrt(1+lit*(.34+.31*skin));
   const texture31=hair29?clip(sample(A.texture,A,2),-1,1):0;
+  const cloth33=F&&A.maps?.[2]?clip(sample(A.maps,A,2)):0;
+  const hit33=smooth(.28,.94,person)*(1-hair29)*smooth(.16,1.9,energy);
   const hot=hair29*fire31*smooth(.32,2.9,energy+.48*lit);
   let max=0;
   for(let c=0;c<3;c++){
@@ -1770,16 +1787,18 @@ function render(data,w,top,fullH,A){
    const spec=F?Math.max(0,sample(F.maps,F,c+3))*room:0;
    const incoming=diff*boost*(.70+.57*remove),reflection=spec*(.14-.065*skin+tint*.7*albedo)*(.14+.86*remove+.86*(1-remove)*decode27[src]/(peak+.00001))*(natural?1:1.15);
    const strandGain=hair29*(1-.55*smooth(.38,.97,peak))*(1+.32*texture31);
-   const adjusted=reflection*(1-hair29)+strandGain*.38*Math.log1p(4.3*reflection)
+   // A coloured light can reflect off dark dyed fabric even when its base channel is near zero.
+   const sheen33=hit33*(.128*skin+.105*cloth33)*spec;
+   const adjusted=sheen33+reflection*(1-hair29)+strandGain*.38*Math.log1p(4.3*reflection)
     +hot*(1+.45*texture31)*(.15*spec+.034*diff)*(.64+.68*smooth(.1,.8,l))*(.32+.68*decode27[src]/(.025+peak));
    rgb[c]=exposure*(fill*(1-remove)*decode27[src]+((1-remove)*decode27[src]*inv*inv+remove*albedo)*incoming+albedo*remove*Math.max(0,move)*2+adjusted);
    max=Math.max(max,rgb[c])
   }
   // Shared shoulder preserves channel ratios and leaves unchanged pixels intact.
   const floor=peak*(1-remove);
-  const knee=floor+(.42-.16*skin)*(1-floor)**2,head=1-knee;
+  const knee=floor+(.42-.16*skin+hit33*(.19*skin+.14*cloth33))*(1-floor)**2,head=1-knee;
   const scale=max>knee?(knee+head*(max-knee)/(head+max-knee))/max:1;
-  const protect=1-.83*smooth(.58,.98,floor);
+  const protect=1-(.83-hit33*(.34*skin+.46*cloth33))*smooth(.58,.98,floor);
   const target=max>floor?floor+(max*scale-floor)*protect:max*scale;
   // Let only strong, illuminated hair cross display white, without lifting faces.
   const overflow=spill31*hot*smooth(.86,2.85,max)*(.36+.64*smooth(.28,.85,l+texture31*.15));
