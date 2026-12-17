@@ -1799,7 +1799,7 @@ function reach19(A){
 async function analyze(b,estimate=false){
  await step256('准备人物识别',7,13);
  const im=paint(b,896),w=im.width,h=im.height;
- if(!parser)await initializeParser();
+ if(modelReady&&!parser)await initializeParser();
  await step256('识别人物与衣物',13,22);
  let maps=parsePerson(im);
  if(!maps&&parserMode==='GPU'){parser.close();parser=null;await initializeParser(true);maps=parsePerson(im)}
@@ -1807,7 +1807,7 @@ async function analyze(b,estimate=false){
  const A={w,h,maps,texture:texture24(im)};
  if(maps){refine255(A,im);maps=A.maps;await step256("识别上衣、裙裤与腿部",26,31);A.color253=new Float32Array(w*h).map((_,i)=>(im.data[4*i]-im.data[4*i+2])/255);setup253(A,im);A.lower.softLum=A.rims[5];const bg=maps[0],wide=blur(blur(bg,w,h,9),w,h,9);A.edge=[wide.map((a,i)=>smooth(.015,.54,a)*(1-bg[i]))]}
  try{
- A.depth16=await detail251(b,A,estimate);
+ if(modelReady)A.depth16=await detail251(b,A,estimate);
  }catch(e){console.warn(e)}
  await step256('计算光照与遮挡',75,79);
  A.intrinsic=decomposeLight(im,A.maps);range19(A,im);if(estimate)A.sources=estimate25(A,im);adjust251(A);return A
@@ -1852,7 +1852,14 @@ function matchExposure20(d,ref){
  for(let j=0;j<a.length;j+=4){a[j]=lut[a[j]];a[j+1]=lut[a[j+1]];a[j+2]=lut[a[j+2]]}
 }
 async function decode17(file){
- if(!raw17.test(file.name))return createImageBitmap(file);
+ if(!raw17.test(file.name)){
+  try{return await createImageBitmap(file)}catch{
+   const url=URL.createObjectURL(file),pic=new Image();
+   try{await new Promise((ok,fail)=>{pic.onload=ok;pic.onerror=()=>fail(Error('无法解码该照片，请尝试 JPEG 或 PNG'));pic.src=url});
+    pic.close=()=>URL.revokeObjectURL(url);return pic
+   }catch(e){URL.revokeObjectURL(url);throw e}
+  }
+ }
  const data=new Uint8Array(await file.arrayBuffer());
  const match=file.name.match(/-(\d+)x(\d+)-rgb16le\.raw$/i);
  if(match){
@@ -1979,9 +1986,12 @@ async function modelsOnline(){
  if(modelReady)return;
  let carry='',nodes=[];
  for(let i=0;i<5;i++){
-  const r=await fetch('./models/0'+i+'.bin');
+  phase256('加载分析模型 '+(i+1)+'/5',2+i,3+i);
+  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),45000);
+  try{
+  const r=await fetch('./models/0'+i+'.bin',{signal:abort.signal});
   if(!r.ok)throw Error('Model '+i+' HTTP '+r.status);
-  carry+=await r.text();
+  carry+=await r.text();}finally{clearTimeout(timeout)}
   let parts=carry.split('</'+'script>');carry=parts.pop();
   for(const part of parts){
    const id=part.match(/id="([^"]+)"/)[1],n=document.createElement('script');
@@ -1995,14 +2005,26 @@ async function modelsOnline(){
 async function load(list){
  if(busy||!list.length)return;
  lock(true);$('msg').textContent='正在分析人物与深度…';
- start256();try{await modelsOnline();await step256('读取图片',5,7);const b=await decode17(list[0]),A=await analyze(b,true);
+ const preview=document.createElement('canvas');
+ let b,limited=false;
+ start256();try{
+ await step256('读取图片',0,2);
+ b=await decode17(list[0]);
+ paint(b,900,preview);$('stage').append(preview);$('view').style.visibility='hidden';$('hint').hidden=true;
+ await step256('准备分析',2);
+ try{await modelsOnline()}catch(err){console.warn(err);limited=true}
+ const A=await analyze(b,true);
+ 
  await step256('生成预览',80,88);
  raw=paint(b,matchMedia('(pointer:coarse)').matches?900:1300,$('view'));img?.close();img=b;targetMap=A;files=list;
  const canvas25=document.createElement('canvas');fast25={raw25:paint(b,164,canvas25),canvas25};show25();cards13(true);drawRig();
  $('inspect').selectedIndex=0;if(!A.maps)$('rim').value=0
  $('hint').hidden=true;$('batch').hidden=list.length<2;await step256('渲染光照',89,100);original=false;$('compare').textContent='查看原图';refresh();
  $('msg').textContent=list[0].name+' · '+b.width+' × '+b.height+' · '+(A.maps?parserMode+' 人物分割':'人物分割不可用，请切至全图或重新导入')+' · '+(A.depth16?'深度遮挡已启用':'平面布光')+' · '+list.length+' 张'
- finish256('导入完成');}catch(e){finish256();$('msg').textContent='导入失败 '+e.message}finally{lock(false)}
+ if(limited){$('zone').selectedIndex=0;$('only').checked=false;$('msg').textContent='模型加载失败，已启用基础布光。请联网后重新导入';refresh()}
+ finish256(limited?'基础布光可用':'导入完成');
+ }catch(e){if(b&&b!==img)b.close?.();finish256();$('msg').textContent='导入失败 '+e.message}
+ finally{preview.remove();$('hint').hidden=!!img;$('view').style.visibility='';lock(false)}
 }
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{load([...e.target.files]);e.target.value=''};
 document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();load([...e.dataTransfer.files])};
@@ -2599,4 +2621,22 @@ body input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50
  area.addEventListener('contextmenu',e=>{if(raw)e.preventDefault()});
 })();
 </script>
-</body></html>
+<style>
+body>header{min-height:40px;padding-block:2px}
+#work256{padding:3px 9px;margin:0;border:0}
+#panelTop,article footer,#rig header{padding:4px 8px;gap:4px}
+#manager13,#pos14{padding:6px 8px}
+body :is(aside,#pos14) summary{padding:7px 10px}
+body :is(aside,#manager13,#pos14) label{margin:2px 0;line-height:1.3;gap:5px}
+body :is(aside,#manager13,#pos14) p{margin:3px 0;line-height:1.35}
+body :is(aside,#manager13,#pos14) input[type=range]{margin:0 0 3px}
+#lamps .card14{padding:3px 5px;gap:4px}
+#manager13 header,#lamps{gap:4px;margin-bottom:3px}
+@media(max-width:950px),(any-pointer:coarse){
+body :is(aside,#manager13,#pos14) input[type=range]{margin:-4px 0;display:block}
+body :is(aside,#manager13,#pos14) label{min-height:20px}
+#manager13 header{flex-wrap:wrap}
+#dock button{padding:3px}
+#msg{max-width:100%;min-width:0}
+}
+</style></body></html>
