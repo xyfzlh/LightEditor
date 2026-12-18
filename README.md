@@ -2,18 +2,6 @@
 
 **0.0.2 Studio Contact**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
-## 0.0.2 Studio Contact
-
-改善浅色手套与床单接触时的主体分割，减少背景误选。打开「局部蒙版画笔」，选择「主体边缘」并启用「贴边画笔」即可修正细节。低对比度下仍可能漏选指尖或保留少量背景。
-
-Improved subject masks where light gloves meet similar fabrics. Select the subject edge in the mask brush panel and enable the edge-aware brush for touch-ups. Fingertips or background patches may still need manual correction.
-
-## 0.0.2 Studio
-
-在「人像布光方案」选择「展馆三灯」，再到「光影与发丝」调整「实拍材质响应」。默认 80%，设为 0 可关闭新增校正。灯位和功率为近似值。小型网络估计局部高光分布，训练照片不随包分发。
-
-Select Convention three-light under Portrait lighting, then adjust Material response under Contrast and hair. Default 80%, set to 0 to disable the new correction. Light placement and power are approximate. A small network estimates local highlights. Training photos are excluded.
-
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
 
 <a id="zh"></a>
