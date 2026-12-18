@@ -1,3 +1,9 @@
+## 0.0.3 Virtual CMOS
+
+新增虚拟 CMOS 高光保护、12 位线性 DNG 导出和原光拆解编辑。光源为估计值，DNG 不等同于相机原始文件。
+
+Adds virtual sensor highlight protection, 12-bit linear DNG export and editing of estimated light sources. DNG output is rendered RGB, not camera RAW.
+
 ## 0.0.2 Studio Contact
 
 改善浅色手套与床单接触时的主体分割，减少背景误选。打开「局部蒙版画笔」，选择「主体边缘」并启用「贴边画笔」即可修正细节。低对比度下仍可能漏选指尖或保留少量背景。
