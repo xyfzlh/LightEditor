@@ -1,3 +1,11 @@
+## 0.0.2 Studio
+
+在「人像布光方案」选择「展馆三灯」，再到「光影与发丝」调整「实拍材质响应」。默认 80%，设为 0 可关闭新增校正。灯位和功率为近似值。小型网络估计局部高光分布，训练照片不随包分发。
+
+Select Convention three-light under Portrait lighting, then adjust Material response under Contrast and hair. Default 80%, set to 0 to disable the new correction. Light placement and power are approximate. A small network estimates local highlights. Training photos are excluded.
+
+[0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
+
 ## 0.0.2 Browser Edition
 
 - 分离表面阴影与投射阴影，改进手部边缘、服装分类和材质高光。新增撤回按钮和 Ctrl+Z。

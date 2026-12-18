@@ -1,8 +1,8 @@
-<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光照修改器 0.0.2</title>
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光照修改器 0.0.2 Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#101315;color:#ecedea;font:14px/1.6 system-ui;max-width:1800px;padding:2vw}header,label,footer{display:flex;align-items:center;gap:12px;justify-content:space-between}header{margin-bottom:18px}strong{font-size:21px}small,p{color:#a7b5bc}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}section,aside{min-width:0}aside,footer{background:#1b2024;border-radius:15px;padding:18px}#stage{position:relative;background:#090b0d;display:grid;place-items:center;height:72vh;width:100%;max-width:100%;min-height:220px;resize:both;overflow:hidden;border:1px solid #364045;border-radius:14px}canvas{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}button,select{color:inherit;font:inherit;border:1px solid #404a51;background:#262d32;border-radius:9px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45}#save,#open{background:#89c8ff;color:#201c17;font-weight:bold}input{accent-color:#89c8ff}input[type=range]{width:100%;margin:5px 0 14px}output{color:#89c8ff;font-variant-numeric:tabular-nums}footer{margin-top:10px;flex-wrap:wrap}h3{margin:12px 0}#msg{overflow-wrap:anywhere}#stage:fullscreen{width:100%!important;height:100%!important} @media(max-width:800px){main{display:block}#stage{height:44vh}aside{margin-top:12px}}
 input[type=range]{touch-action:none}</style>
-<header><strong>光照修改器 <small>0.0.2</small></strong><button id=open>导入照片</button></header>
+<header><strong>光照修改器 <small>0.0.2 Studio</small></strong><button id=open>导入照片</button></header>
 <input hidden id=file type=file accept="image/*,.dng,.nef,.nrw,.arw,.srf,.sr2,.cr2,.cr3,.crw,.raf,.orf,.rw2,.pef,.ptx,.srw,.3fr,.fff,.iiq,.rwl,.erf,.mos,.mef,.kdc,.dcr,.mrw,.x3f,.raw" multiple>
 <main><section><div id=stage><span id=hint>拖入照片或点击导入</span><canvas id=view></canvas></div>
 <style>
@@ -843,7 +843,32 @@ function visibility(D,x,y,w,h,Z,dx,dy,dz,soft,o){
  return 1-clip(power*occ*smooth(-.045,.065,dz)*(.91-.22*soft))
 }
 // Linear-light tint from local, mask-normalized, unclipped colour samples.
+const NET44=[[[0.6284930072744341, -0.11869952143594889, 0.39636881717744776, -0.5700854312630351, 0.4899753474830948, 0.045437864100020285, -0.11798090247471885, 0.3005136273864189], [-0.4273701283076699, -0.005082507474272207, -0.25052504201163217, -0.15103464587472246, -0.20621984768711668, 0.3424398474924884, 0.4395117980149157, -0.5047724058896187], [-0.46480681407098773, -0.29697437611954347, -0.5146642011600283, -0.8736455305595272, 0.4016084506330926, -0.0469148595290281, 0.012687325548531282, -0.1741761695083246], [-0.8331205669770446, -0.6373955311461457, 0.016700834035530625, 0.4484931050593872, -0.21453067756100358, 0.15304297059235686, -0.10682645305015552, 0.04526232509726025], [0.28067099014297914, -0.24171013006415584, -0.11889641497452774, 0.4248431497925877, 0.2201544043503777, 0.041249535931360916, -0.00010114298947043986, -0.32078632388690775], [0.8724431614572173, 1.1095953372379803, 0.7065950335789156, 0.9819105500774411, 0.004030806174947072, -0.2557268145246286, -0.44192337122038783, -0.2909460038485583], [-0.17106084465369645, 0.9027607478604553, 0.5416675344909859, 0.1610409281364756, -0.011709298424621803, 0.2501010269919706, -0.18419105536861943, -0.2099618816427368], [0.2657223665349007, 0.030274701136661447, -0.02990294774474938, -0.1742712695906891, 0.6497717325299577, 0.019062026419087795, 0.13532263920996826, -0.019681969174756255], [-0.6121913086255609, 0.5794321966258088, -0.7631307253770917, -0.3756014704811773, 0.7718019305875599, 0.15301694607737804, 0.35353131427912143, 0.09232291158363425], [0.05741508678862923, 0.39418403005433333, 0.13921233488635168, -0.926445706417146, -0.8469794008902943, 0.2707600876860519, 0.4116935855648372, 0.22806076184817595]], [0.4914797769080765, -0.1015614187193954, 0.2262809334364307, 0.8095008766838845, -1.0556147376388305, -1.729642321469897, -0.9582662013118706, 0.4617535004481521, -0.29262046357480404, 1.9463697164854104], [0.5895343834547209, 0.46143158802820095, -1.5924211890514384, 1.2589894619614272, 0.8121922238483761, 0.9530330212482325, -0.9488525846912953, 0.23202828513284884, 0.92366442276667, -0.4802580036761915], 0.476320033794683];
+// Estimate the local upper luminance tail once per image. Material masks
+// are soft at inference, unlike the annotated interiors used in fitting.
+function response44(A,im){
+ const {w,h,maps:m}=A,d=im.data,r=Math.max(1,Math.round(.015*Math.max(w,h)));
+ const box=f=>blur(Float32Array.from({length:w*h},(_,i)=>f(i)),w,h,r);
+ const R=box(i=>d[i*4]/255),G=box(i=>d[i*4+1]/255),B=box(i=>d[i*4+2]/255);
+ const Y=i=>(.213*d[4*i]+.715*d[4*i+1]+.072*d[4*i+2])/255;
+ const e2=box(i=>Y(i)**2),e3=box(i=>Y(i)**3);
+ const [W,b,v,a]=NET44;
+ const response=new Float32Array(w*h);
+ for(let i=0;i<w*h;i++){
+  if(m[0][i]>.98)continue;
+  const l=.213*R[i]+.715*G[i]+.072*B[i],sd=Math.sqrt(Math.max(0,e2[i]-l*l));
+  const skew=clip((e3[i]-3*l*e2[i]+2*l*l*l)/(.00004+sd**3),-4,4);
+  let t=a;
+  for(let j=0;j<10;j++){
+   const z=W[j];t+=v[j]*Math.tanh(b[j]+z[0]*R[i]+z[1]*G[i]+z[2]*B[i]+z[3]*sd*5+z[4]*skew+z[5]*m[1][i]+z[6]*m[3][i]+z[7]*m[2][i])
+  }
+  const tail=clip(t*.2,0,1-l);
+  response[i]=(1-m[0][i])*(smooth(.036,.30,tail)-.36)*(1-.62*smooth(.73,.98,l))
+ }
+ A.tail44=[blur(response,w,h,1)]
+}
 function material43(A,im){
+ response44(A,im);
  const {w,h,maps:m}=A,d=im.data,r=Math.max(2,Math.round(Math.min(w,h)*.014)),n=w*h;
  A.tint43=Array.from({length:3},()=>new Float32Array(n).fill(1));
  for(const k of [2,3]){
@@ -1541,7 +1566,7 @@ function balanceFace30(maps,A,w,h,head,gain){
  }
 }
 function* compute25(A,W,H,active,res,cache){
- const residualMix=val('residual28')*.01;
+ const mix44=val("match4431")*.01;const residualMix=val('residual28')*.01;
  const features28=new Float32Array(7),pred28=[0];
  if(!active.length)return null;
  const high27=quality27()&&!draft25,kind=$('fabric').selectedIndex,gloss=val('gloss')/100;
@@ -1550,7 +1575,7 @@ function* compute25(A,W,H,active,res,cache){
  const options11=shadows11(),P=pyramid11(A);
  const faceGain13=val("face13")/100||0;
  const trans38=$('sss38').checked?val('trans38')*.01:0;
- const key=JSON.stringify([trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,kind,gloss,hairGain,hairBack,dressBack,A.depth16?.current]);if(A[cache]?.key===key)return A[cache];
+ const key=JSON.stringify([mix44,trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,kind,gloss,hairGain,hairBack,dressBack,A.depth16?.current]);if(A[cache]?.key===key)return A[cache];
  
  if(P){P.depth27=high27?[A.depth16.depth]:null;P.dw=A.depth16.w;P.dh=A.depth16.h}
  const head18=subject18(A);const lights=active.map(l=>{
@@ -1587,6 +1612,7 @@ function* compute25(A,W,H,active,res,cache){
    const above=interpolate(A.maps,A.w,A.h,w,h,x,y-rise,0);
    crown=region*m.hair*clip(.32+.68*above)
   }
+  const tail44=A.tail44?mix44*interpolate(A.tail44,A.w,A.h,w,h,x,y,0):0;
   const hairMix=1+(hairGain-1)*m.hair;
   for(const l of lights){
    const dx=l.p[0]-X,dy=l.p[1]-Y,dz=l.p[2]-Z,s=dx*dx+dy*dy+dz*dz+.00001,r=Math.sqrt(s);
@@ -1667,7 +1693,11 @@ function* compute25(A,W,H,active,res,cache){
    const silk=rear*wrap*(.28*wide+.14*hairCurve+.16*top18+.18*smooth(.02,.54,alignment))*(.75+.35*m.fold);
    const rim=incidence*(skinRim+hairBack*m.hair*silk)+incidence*rear*wrap*(hairBack*m.hair*fiber*2.1+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*(.78+.48*m.satin+.26*m.fold+strong33*(.42+.28*m.satin)));
    const specBase28=surface*(1+relief*.32*(surface-.52))*(1+face13*.14*facing)+face13*.09*front30;
-   const strength=incidence*hairMix*(shaped*vis+edge*(1-facing)*.65*(1-rear)*smooth(-.25,.52,(dx*nx+dy*ny)/r+.12));
+   // A high source catches the crown but puts less direct light on the frontal face.
+   const high44=smooth(.48,.94,dy/r),side44=smooth(.2,.85,Math.abs(dx)/r);
+   const shelter44=face30*high44*(1-smooth(.18,.85,cos0));
+   const key44=1-mix44*(.36*shelter44+.12*rear*face30)+.06*mix44*face30*side44*facing*(1-high44);
+   const strength=incidence*key44*hairMix*(shaped*vis+edge*(1-facing)*.65*(1-rear)*smooth(-.25,.52,(dx*nx+dy*ny)/r+.12));
    let shine=high27?brdf27(m,nx,ny,nz,dx,dy,dz,r,cos,size,lowerMix,k253)*gloss:gloss&&beam>.001?((1-lowerMix)*highlight24(m,nx,ny,nz,dx,dy,dz,r,cos,size)+lowerMix*lower253(m,nx,ny,nz,dx,dy,dz,r,cos,size,k253))*gloss:0;
    if(m.hair>.01&&beam>.001&&gloss){
     const blend=smooth(.03,.88,m.hair)*(1-lowerMix);
@@ -1690,7 +1720,9 @@ function* compute25(A,W,H,active,res,cache){
    for(let c=0;c<3;c++){
     const f=strength*l.rgb[c]*diffuse33;
     maps[c][i]+=f*((1-lowerMix)*(1-.12*m.skin-.14*m.cloth*m.patent-.72*m.metal)+lowerMix*[1,.94,1,.79,.85,.97,.92,.88][k253]);
-    maps[c+3][i]+=(residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*(shine*glint14+.19*top18)+rim*l.rgb[c]+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
+    const reflect44=1+tail44*(.69*m.hair+.56*m.cloth+.23*m.skin)-mix44*face30*(.12+.18*high44);
+    const topFiber44=incidence*crown*high44*mix44*hairBack*(.09+.16*clip(alignment))*(.35+.65*vis);
+    maps[c+3][i]+=reflect44*((residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*(shine*glint14+.19*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
    }
   }
  }
@@ -2186,7 +2218,7 @@ function render(...args){
 }
 // One screen-space bounce. Re-evaluate direct irradiance before extracting bright emitters.
 function* bounce40(A,F,W,H){
- const key=JSON.stringify([W,H,draft25,quality27(),A.lower?.key,A.lower?.rev,A.depth16?.current,...['ex','sh','hi','keepLight','amount16','angle16','rim','zone','env251','lc31','fire31','clip31','scene19','spill40','range40','gate40','depth40','color40'].map(id=>$(id).value),$('sss38').checked]);
+ const key=JSON.stringify([W,H,draft25,quality27(),A.lower?.key,A.lower?.rev,A.depth16?.current,...['match4431','ex','sh','hi','keepLight','amount16','angle16','rim','zone','env251','lc31','fire31','clip31','scene19','spill40','range40','gate40','depth40','color40'].map(id=>$(id).value),$('sss38').checked]);
  const old=A.bounce40;
  if(old&&old.F===F&&old.key===key&&old.source===A.maps)return old;
  const scale=Math.min(1,(draft25?34:192)/Math.max(W,H)),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale)),n=w*h;
@@ -2967,6 +2999,7 @@ for(const [i,id] of ['bloom','glow'].entries()){
 }
 
  const looks32=[
+ ['展馆三灯',[[4,-57,21,75,5850],[5,180,73,128,6000],[1,115,15,94,3550]],7,3,0,0],
   ['柔光肖像',[[1,-37,28,94,5050],[3,38,8,26,5900],[5,136,24,106,6100]],9,4,0,0],
   ['冷暖交叉光',[[6,-48,21,106,4300],[5,126,14,202,8900],[1,4,6,17,5000]],12,5,0,0],
   ['暖阳逆光',[[1,18,9,32,5400],[0,-145,38,228,3800]],15,8,26,13],
@@ -2992,7 +3025,7 @@ for(const [i,id] of ['bloom','glow'].entries()){
  }
  const panels31=[
  ['光影与发丝','',[
- ['lc','明暗对比',0,110,85],['fire','强光发丝',0,200,105],['clip','发丝高光溢出',0,100,62]]],
+ ['match44','实拍材质响应',0,100,80],['lc','明暗对比',0,110,85],['fire','强光发丝',0,200,105],['clip','发丝高光溢出',0,100,62]]],
  ['逆光泛光','关闭跟随后灯可手动定位',[
  ['track','跟随后灯',0,1,1],['posX','手动横向位置',-40,140,38],['posY','手动纵向位置',-40,140,9],
  ['block','人物遮挡',0,100,87],['veil','强度',0,200,0],['core','光源半径',1,35,7],['haze','雾化范围',5,160,43],
@@ -3314,6 +3347,7 @@ Object.assign(dict,{
 '撤回 (Ctrl+Z)':['復原 (Ctrl+Z)','Undo (Ctrl+Z)','元に戻す (Ctrl+Z)'],'撤回':['復原','Undo','元に戻す'],
 '人物和面部调节虚拟灯产生的暗部。背景投影需要全图布光和有效深度。':['人物和臉部調節虛擬燈產生的暗部。背景投影需要全圖布光和有效深度。','Body and face settings affect virtual lights. Cast shadows require full-image lighting and depth.','人物と顔は仮想ライトの影を調整します。背景の影には全体照明と深度が必要です。']});
 Object.assign(dict,{'投射阴影':['投射陰影','Cast shadows','投影'],'物体遮挡':['物體遮擋','Occluders','遮蔽物'],'遮挡浓度':['遮擋濃度','Opacity','影の濃さ'],'半影柔和度':['半影柔和度','Penumbra','半影の柔らかさ'],'忽略邻近表面':['忽略鄰近表面','Near exclusion','近接除外'],'遮挡搜索范围':['遮擋搜尋範圍','Ray distance','探索距離'],'深度容差':['深度容差','Depth tolerance','深度許容差'],'重置表面阴影':['重設表面陰影','Reset form shadows','陰影をリセット'],'重置投射阴影':['重設投射陰影','Reset cast shadows','投影をリセット']});
+Object.assign(dict,{'展馆三灯':['展館三燈','Convention three-light','会場の三灯照明'],'实拍材质响应':['實拍材質響應','Material response','素材の光沢補正']});
 const langs=['zh-Hans','zh-Hant','en','ja'];
 let index=0;
 try{index=Math.max(0,langs.indexOf(localStorage.getItem('lightEditor.locale')))}catch{}
