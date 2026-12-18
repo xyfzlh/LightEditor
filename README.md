@@ -1,6 +1,6 @@
 # Light Editor · 光照修改器
 
-**0.0.1 demo**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+**0.0.2**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
 <a id="zh"></a>
 
@@ -18,7 +18,7 @@
 
 ### 下载与运行
 
-1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.1-demo-browser/LightEditor001_Multi.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor001_Multi.html`。
+1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2/LightEditor-0.0.2.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-0.0.2.html`。
 2. 模型已内置，照片在本机处理，无需启动 EXE 或服务器。请保留原片。
 3. 默认简体中文。点击名称旁的语言图标可切换繁體中文、English 或日本語。
 
@@ -59,7 +59,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 ### Download and run
 
-1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.1-demo-browser/LightEditor001_Multi.zip). Extract it and open `LightEditor001_Multi.html` in desktop Edge or Chrome.
+1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2/LightEditor-0.0.2.zip). Extract it and open `LightEditor-0.0.2.html` in desktop Edge or Chrome.
 2. Models are bundled. Processing runs locally without an EXE or server. Keep your originals.
 3. Use the language icon next to the title to switch from Simplified Chinese to English, Traditional Chinese or Japanese.
 
@@ -89,7 +89,7 @@ For **Issues**, include your Windows version, GPU, driver, image format, dimensi
 **校验下载文件 · Verify the downloaded ZIP**
 
 ```powershell
-Get-FileHash .\LightEditor001_Multi.zip -Algorithm SHA256
+Get-FileHash .\LightEditor-0.0.2.zip -Algorithm SHA256
 ```
 
 **从源码构建 · Build from source**

@@ -1,3 +1,10 @@
+## 0.0.2 Browser Edition
+
+- 分离表面阴影与投射阴影，改进手部边缘、服装分类和材质高光。新增撤回按钮和 Ctrl+Z。
+- Separate form and cast shadows, refine hand edges, clothing classification and material highlights, and add Undo with Ctrl+Z.
+
+[Download ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2/LightEditor-0.0.2.zip)
+
 ## 0.0.1 demo · Browser Edition
 
 [下载 / Download](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.1-demo-browser/LightEditor001_Multi.zip)
