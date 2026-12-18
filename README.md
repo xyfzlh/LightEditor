@@ -1,6 +1,12 @@
 # Light Editor · 光照修改器
 
-**0.0.2 Studio**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+**0.0.2 Studio Contact**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+
+## 0.0.2 Studio Contact
+
+改善浅色手套与床单接触时的主体分割，减少背景误选。打开「局部蒙版画笔」，选择「主体边缘」并启用「贴边画笔」即可修正细节。低对比度下仍可能漏选指尖或保留少量背景。
+
+Improved subject masks where light gloves meet similar fabrics. Select the subject edge in the mask brush panel and enable the edge-aware brush for touch-ups. Fingertips or background patches may still need manual correction.
 
 ## 0.0.2 Studio
 
@@ -26,7 +32,7 @@ Select Convention three-light under Portrait lighting, then adjust Material resp
 
 ### 下载与运行
 
-1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio/LightEditor-0.0.2-Studio.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-0.0.2-Studio.html`。
+1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio-contact/LightEditor-0.0.2-Studio-Contact.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-0.0.2-Studio-Contact.html`。
 2. 模型已内置，照片在本机处理，无需启动 EXE 或服务器。请保留原片。
 3. 默认简体中文。点击名称旁的语言图标可切换繁體中文、English 或日本語。
 
@@ -67,7 +73,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 ### Download and run
 
-1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio/LightEditor-0.0.2-Studio.zip). Extract it and open `LightEditor-0.0.2-Studio.html` in desktop Edge or Chrome.
+1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio-contact/LightEditor-0.0.2-Studio-Contact.zip). Extract it and open `LightEditor-0.0.2-Studio-Contact.html` in desktop Edge or Chrome.
 2. Models are bundled. Processing runs locally without an EXE or server. Keep your originals.
 3. Use the language icon next to the title to switch from Simplified Chinese to English, Traditional Chinese or Japanese.
 
@@ -97,7 +103,7 @@ For **Issues**, include your Windows version, GPU, driver, image format, dimensi
 **校验下载文件 · Verify the downloaded ZIP**
 
 ```powershell
-Get-FileHash .\LightEditor-0.0.2-Studio.zip -Algorithm SHA256
+Get-FileHash .\LightEditor-0.0.2-Studio-Contact.zip -Algorithm SHA256
 ```
 
 **从源码构建 · Build from source**
