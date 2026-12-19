@@ -1,6 +1,13 @@
 # Light Editor · 光照修改器
 
-**0.0.3 Virtual CMOS**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+## Volume · 实验版 / Experimental
+
+人物优先 → 人物厚度（默认 85%，0% 恢复原效果）。侧面和背面为估算的灰色代理几何。厚度影响表面朝向和遮光。
+
+Subject thickness controls proxy geometry, normals and occlusion. Set it to 0% to revert. Hidden geometry is approximate. [Credits](VOLUME-CREDITS.txt)
+
+
+**Volume**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
 
@@ -22,7 +29,7 @@
 
 ### 下载与运行
 
-1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-CMOS.html`。
+1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-Volume.html`。
 2. 模型已内置，照片在本机处理，无需启动 EXE 或服务器。请保留原片。
 3. 默认简体中文。点击名称旁的语言图标可切换繁體中文、English 或日本語。
 
@@ -63,7 +70,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 ### Download and run
 
-1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip). Extract it and open `LightEditor-CMOS.html` in desktop Edge or Chrome.
+1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip). Extract it and open `LightEditor-Volume.html` in desktop Edge or Chrome.
 2. Models are bundled. Processing runs locally without an EXE or server. Keep your originals.
 3. Use the language icon next to the title to switch from Simplified Chinese to English, Traditional Chinese or Japanese.
 

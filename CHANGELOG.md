@@ -1,3 +1,9 @@
+## Volume · 实验版 / Experimental
+
+人物优先 → 人物厚度（默认 85%，0% 恢复原效果）。侧面和背面为估算的灰色代理几何。厚度影响表面朝向和遮光。
+
+Subject thickness controls proxy geometry, normals and occlusion. Set it to 0% to revert. Hidden geometry is approximate. [Credits](VOLUME-CREDITS.txt)
+
 ## 0.0.3 Virtual CMOS
 
 新增虚拟 CMOS 高光保护、12 位线性 DNG 导出和原光拆解编辑。光源为估计值，DNG 不等同于相机原始文件。

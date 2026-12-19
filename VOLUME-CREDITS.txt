@@ -1,0 +1,8 @@
+LightEditor • Cycles Human / experimental
+Geometry assets via Objaverse, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Full body — fwild
+https://sketchfab.com/3d-models/full-body-a5986a27070c465280d7419cf783de31
+men full body — raldlegaspigerald
+https://sketchfab.com/3d-models/men-full-body-8d71eec03d6a469ca7ec6f98beadc0d3
+Changes: combined mesh parts, normalized scale, rotated, replaced materials and relit. No mesh or sample photos bundled.
+
