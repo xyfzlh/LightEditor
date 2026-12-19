@@ -1,3 +1,9 @@
+## 条件扩散曲面与混合布光
+
+默认开启“扩散曲面 · 深度与法线辅助”。导入照片时，轻量条件扩散网络结合原图亮度、相对深度、法线和人物蒙版，按固定随机种子执行 8 步 DDIM 采样。仅生成相机可见区域的曲面，背面复用原纹理。蒙版修改后可重新生成曲面。关闭辅助输入或缺少有效几何信息时，回退到上一版曲面拟合。开关在下一次导入时生效。
+
+“Transformer 光照介入强度”默认 35%。0% 使用传统曲面入射计算，100% 使用 Transformer 方向预测。灯具距离衰减、材质反射和色调映射保持独立。调光不调用扩散采样。运行 `python build_browser.py` 生成 `dist/LightEditor-Offline.html`。
+
 # Light Editor · 光照修改器
 
 **DarkEdge**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
@@ -34,7 +40,7 @@ Choose edge refinement and directional shading before importing a photo. The fir
 
 ### 第一次布光
 
-1. 导入一张人像照片，等待人物分割和深度分析完成。
+1. 导入一张人像照片，等待人物分割和方向光照分析完成。
 2. 默认第一盏灯亮度为 **0%**。将亮度调到约 **50%**，选择「柔光箱」，把照射目标设为「人物面部」。
 3. 拖动灯具改变位置，拖动空白处旋转视角。减小「光线硬度」可让阴影边缘更柔和。
 4. 如果背景也被照亮，勾选「仅照亮人物」。头发或衣物边界识别有误时，可用「局部蒙版画笔」修正。
@@ -43,9 +49,9 @@ Choose edge refinement and directional shading before importing a photo. The fir
 ### 功能与限制
 
 - **多灯布光**　八种灯罩配置，支持色温、RGB、光束范围、硬度及背景投影。
-- **人物与材质**　分别调整面部、头发、衣物和下半身受光。单张照片的深度与光源方向是估计值，复杂遮挡可能导致误差。
+- **人物与材质**　分别调整面部、头发、衣物和下半身受光。单张照片的光源方向是估计值，复杂遮挡可能导致误差。
 - **RAW 工作流**　支持部分相机 RAW 文件。导出「原始文件」会保留原始数据和元数据，不写入布光效果。线性 DNG 由 8 位工作图转换，不能恢复传感器原始精度。
-- **性能**　人物分割优先使用 GPU。深度推理使用 WebAssembly，主要布光运算仍由 CPU 完成。显卡驱动、照片尺寸和灯具数量都会影响速度。
+- **性能**　人物分割优先使用 GPU。显卡驱动、照片尺寸和灯具数量都会影响速度。
 
 ### 构建与反馈
 
@@ -75,7 +81,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 ### Your first lighting setup
 
-1. Import a portrait and wait for subject segmentation and depth analysis.
+1. Import a portrait and wait for subject segmentation and directional lighting analysis.
 2. The first light starts at **0% power**. Raise it to about **50%**, choose **Softbox** and aim at **Face**.
 3. Drag the light to move it. Drag empty space to orbit the view. Reduce **Hardness** for softer shadow edges.
 4. Enable **Subject only** to protect the background. Use **Local mask brush** to correct hair or clothing boundaries.
@@ -84,9 +90,9 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 ### Features and limitations
 
 - **Multiple lights** with eight modifier configurations, color temperature, RGB, beam spread, hardness and cast shadows.
-- **Subject and materials** with individual controls for face, hair, clothing and lower body. Depth and light direction are estimates from a single image. Complex occlusion can introduce errors.
+- **Subject and materials** with individual controls for face, hair, clothing and lower body. Light directions are estimates from a single image. Complex occlusion can introduce errors.
 - **RAW workflow** with support for selected cameras. Original-file export preserves the source and metadata without applying edits. Linear DNG is converted from an 8-bit working image and cannot restore sensor precision.
-- **Performance** with GPU preference for segmentation. Depth inference uses WebAssembly. The CPU handles most lighting calculations. Speed depends on drivers, resolution and light count.
+- **Performance** with GPU preference for segmentation. The CPU handles most lighting calculations. Speed depends on drivers, resolution and light count.
 
 ### Build and feedback
 

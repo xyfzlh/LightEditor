@@ -17,13 +17,14 @@ Copy-Item cache/sdk/lib/net462/Microsoft.Web.WebView2.Core.dll,cache/sdk/lib/net
 Copy-Item licenses,README.md,THIRD_PARTY.md,SafeMode.cmd $dest -Recurse
 New-Item -ItemType Directory -Path "$dest/app" | Out-Null
 Copy-Item app/gpu.js "$dest/app"
-$stream=[IO.File]::Create((Join-Path $PSScriptRoot "$dest/app/editor.html"))
-try {
- foreach($file in @((Get-Item app/frontend.html)) + @(Get-ChildItem models/*.bin | Sort-Object Name)){
-  $bytes=[IO.File]::ReadAllBytes($file.FullName)
-  $stream.Write($bytes,0,$bytes.Length)
- }
-} finally {$stream.Dispose()}
+$page=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'index.html'))
+$models= (0..4 | ForEach-Object { [IO.File]::ReadAllText((Join-Path $PSScriptRoot "models/0$_.bin")) }) -join ''
+$models=$models.Substring(0,86489131)
+$anchor='<script>drawRig()</script>'
+if(-not $page.Contains($anchor)){throw "Missing editor anchor"}
+$page=$page.Replace($anchor, $models+$anchor).Replace('<link rel="manifest" href="manifest.webmanifest">','<script src="gpu.js"></script>')
+$page=$page.Replace("if('serviceWorker'in navigator)","if(false)")
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot "$dest/app/editor.html"),$page,[Text.UTF8Encoding]::new($false))
 $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$dest/LightEditor.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$dest/Microsoft.Web.WebView2.Core.dll" "/r:$dest/Microsoft.Web.WebView2.WinForms.dll" LightEditor.cs
 if($LASTEXITCODE){throw 'Compilation failed'}

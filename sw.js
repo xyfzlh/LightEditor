@@ -1,4 +1,4 @@
-const name='lighteditor-mobile-1';
+const name='lighteditor-diffusion-70';
 self.onfetch=e=>{
  const u=new URL(e.request.url);
  if(!u.href.startsWith(self.registration.scope)||e.request.method!=='GET')return;
@@ -10,3 +10,5 @@ self.onfetch=e=>{
  })())
 };
 self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(['./','./manifest.webmanifest'])));
+
+self.addEventListener('activate',e=>e.waitUntil(caches.delete('lighteditor-mobile-1')));
