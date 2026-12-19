@@ -1,8 +1,16 @@
 # Light Editor · 光照修改器
 
-**0.0.2 Studio Contact**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+**DarkEdge**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
+
+## DarkEdge · Web
+
+[手机与桌面网页版 / Open the web editor](https://xyfzlh.github.io/LightEditor/)
+
+在“调整”中选择人物边缘和曲面受光选项，随后导入照片。首次导入会下载分析模型。暗部轮廓和曲面均为估计，可用贴边画笔手动修正。
+
+Choose edge refinement and directional shading before importing a photo. The first import downloads the analysis models. [Geometry credits](DARKEDGE-CREDITS.txt)
 
 <a id="zh"></a>
 

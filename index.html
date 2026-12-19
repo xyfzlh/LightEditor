@@ -1,8 +1,8 @@
-<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光照修改器 0.0.2 Studio</title>
-<style>
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>LightEditor · DarkEdge</title>
+<link rel="manifest" href="manifest.webmanifest"><style>
 *{box-sizing:border-box}body{margin:auto;background:#101315;color:#ecedea;font:14px/1.6 system-ui;max-width:1800px;padding:2vw}header,label,footer{display:flex;align-items:center;gap:12px;justify-content:space-between}header{margin-bottom:18px}strong{font-size:21px}small,p{color:#a7b5bc}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}section,aside{min-width:0}aside,footer{background:#1b2024;border-radius:15px;padding:18px}#stage{position:relative;background:#090b0d;display:grid;place-items:center;height:72vh;width:100%;max-width:100%;min-height:220px;resize:both;overflow:hidden;border:1px solid #364045;border-radius:14px}canvas{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}button,select{color:inherit;font:inherit;border:1px solid #404a51;background:#262d32;border-radius:9px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45}#save,#open{background:#89c8ff;color:#201c17;font-weight:bold}input{accent-color:#89c8ff}input[type=range]{width:100%;margin:5px 0 14px}output{color:#89c8ff;font-variant-numeric:tabular-nums}footer{margin-top:10px;flex-wrap:wrap}h3{margin:12px 0}#msg{overflow-wrap:anywhere}#stage:fullscreen{width:100%!important;height:100%!important} @media(max-width:800px){main{display:block}#stage{height:44vh}aside{margin-top:12px}}
 input[type=range]{touch-action:none}</style>
-<header><strong>光照修改器 <small>0.0.2 Studio</small></strong><button id=open>导入照片</button></header>
+<header><strong>LightEditor · DarkEdge</strong><button id=open>导入照片</button></header>
 <input hidden id=file type=file accept="image/*,.dng,.nef,.nrw,.arw,.srf,.sr2,.cr2,.cr3,.crw,.raf,.orf,.rw2,.pef,.ptx,.srw,.3fr,.fff,.iiq,.rwl,.erf,.mos,.mef,.kdc,.dcr,.mrw,.x3f,.raw" multiple>
 <main><section><div id=stage><span id=hint>拖入照片或点击导入</span><canvas id=view></canvas></div>
 <style>
@@ -36,7 +36,7 @@ input[type=range]{touch-action:none}</style>
 <div id=params></div><small id=coords></small></div><p id=emptyRig hidden>添加灯具后可单独调整位置与光束。</p></div>
 </div>
 <p id=msg>本机离线处理拖动预览区右下角调整大小</p></section>
-<aside><label>作用范围<select id=zone><option>全图</option><option>人物</option><option>背景</option><option>皮肤</option><option>头发</option><option>下半身</option></select></label>
+<div id="smart62"><b>下次导入时启用</b><label style="margin:6px 0"><span><input type=checkbox checked id=edge61> Transformer 人物边缘</span></label><label><span><input type=checkbox checked id=shape62> 曲面与方向受光</span></label></div><aside><label>作用范围<select id=zone><option>全图</option><option>人物</option><option>背景</option><option>皮肤</option><option>头发</option><option>下半身</option></select></label>
 <h3>人物优先</h3>
 <label for=depth251>人物纵深<output id=depth251V>165%</output></label><input id=depth251 type=range min=100 max=240 value=165>
 <label for=normal251>表面朝向差异<output id=normal251V>150%</output></label><input id=normal251 type=range min=100 max=230 value=150>
@@ -451,6 +451,78 @@ function prepare251(A,D){
  const mid=levels[Math.floor(levels.length*.5)],span=levels[Math.floor(levels.length*.92)]-levels[Math.floor(levels.length*.08)];
  D.focus={m,mid,span,depth:D.depth.slice(),nx:D.nx.slice(),ny:D.ny.slice()}
 }
+function dot49(x,y){let t=0;for(let i=0;i<x.length;i++)t+=x[i]*y[i];return t}
+function mul49(x,m){return m[0].map((_,j)=>{let t=0;for(let i=0;i<x.length;i++)t+=x[i]*m[i][j];return t})}
+const geo60=[[[0.03493243650982835, -0.019363072780495916, 0.06012224127723966, 0.35700411405359944, 0.06423653380398571, -0.22410469790729384], [0.31905553790212987, -0.4543031968503476, -0.49296723009613935, -0.6708947292854832, 0.5164131764709513, -1.2071978126482898], [-0.745524060165203, 0.02506339385007718, 0.5194142688188114, 0.13055104727608643, 1.0048898063315925, -1.3155554512470573], [-0.3668986031434875, -0.18890920474505965, -0.2409466541647834, -0.31123568344942265, 0.5750660652623317, -1.1303488735907612], [-0.11253213549214164, -0.5384629973330336, -0.08625604740959882, -0.6992398151229046, 0.18954477226601196, -0.38188560978664315], [-0.05335975924784049, 0.3242637258165784, 0.1789488452400138, 0.3599501560779384, -0.16930860588663, -0.20804880165157466]], [[0.014401757247241315, -0.1520314278969064, -0.07667268962775703, -0.08498356024251386, -0.0391657035405802, -0.05621572929542011], [0.5091744960000437, -0.2050562295525256, -0.5297246400535643, -0.3411301025277718, -0.5655345973645541, 0.22944231745482388], [0.05873713175513756, -0.08058599137769672, -0.2944121489248858, -0.03046523061913591, 0.30643313661482535, 0.16155654631841587], [0.8271572535670202, 0.2729303521627821, -0.368114418167337, -0.31137178587309555, -0.42106139596473596, 0.2899449925430576], [-0.5418843446689944, -0.3808620476767426, -0.2180765060377476, -0.652200180145482, 0.5646121272624984, -0.45802473601458593], [0.019701851800183273, 0.9000076465703467, 0.24464707883328454, 0.9598744535749216, -0.8450516181651911, 0.8834068311578641]], [[-0.3055539429756974, -0.12332593044390634, -0.21769869684063434, -0.5427713677687632, 0.09556300022759966, -0.14134360622122985], [0.5296672718050134, -0.8825500717834391, -0.2622009561933801, 0.12977031129984914, -0.7549698974383445, 0.5317497059027055], [0.020227548974656805, 0.10310758182553782, -0.002176338631365989, -0.26136952952383, 0.044187979570932075, -0.1768421040684396], [0.2166876874094849, -0.19343356949699544, -0.5497529167736328, 0.07814614817897549, -0.04928641617959906, 0.12174378350903126], [-0.14583464430546964, 0.015476614665011131, -0.021119268654283936, 0.12097297348271163, 0.28754019355067145, -0.04669684780855678], [-0.3739711528681049, -0.31069334867135784, -0.22296142182737097, -0.6148066272976944, 0.24657847235446578, -0.8287494413059011]], [[0.06838293681171535, -0.11514066015642223, 0.018302566778488242, -0.15907574080309483, 0.05791357978190565, -0.2778843413864115, -0.04650426836886374, -0.038554017315360935, -0.015326789975168828, -0.005539945522228329, -0.06636979424379572, 0.1416042492054581], [0.1622934005693418, -0.06028806993954625, -0.05519045956657175, -0.04026644468431202, 0.44313186453437675, 0.3341009298557735, -0.281756542165779, 0.0780500922017943, -0.03003541902085689, 0.24516429417863156, -0.20190838563680957, 0.2389608061494496], [-0.09439106071512675, 0.1344333541484768, -0.24712183824468098, 0.035524722187734066, 0.5045796253072006, 0.1408004390575072, 0.13373768333075786, 0.04062298502356883, -0.06958164828223774, -0.3321658880053018, 0.2855735745246612, 0.038112872991703094], [0.03217933778715623, -0.18090152231089612, 0.07800322171463146, 0.21295951207670646, -0.19588762363596102, -0.3031577783894835, -0.2617302300734066, -0.014634352670492654, 0.010565654052776128, 0.3299008493312603, 0.3627971952608736, 0.12662566001885434], [-0.026217473349086366, 0.601869910195574, -0.11242455287148022, 0.4166789592301233, 0.4534802688223281, 0.34240910086386744, 0.16654890237460113, 0.05495505472798867, 0.13447002519047258, -0.17315983144786837, 0.6108570497971891, -0.253484026260208], [-0.17718571992146492, -0.2704508778120627, -0.20112831897585967, -0.19037013078974666, 0.23721702914641687, -0.3670155231118104, 0.3041431321578138, 0.2038325668178991, 0.048053332216131346, -0.32156220466407615, -0.4407070225559007, -0.5805018040615679]], [[0.02463238293634915, 0.14411574924712786, -0.11538639620648106, -0.2502917129993606, -0.17152383280347705, 0.12890018161316597], [-0.04303751367447763, 0.12167743511446268, 0.17535674071562388, 0.5613885067709578, -0.16148229913479528, 0.09253657564050027], [0.12053313615470342, 0.275738480647164, 0.49506893484468334, 0.30304924550394535, 0.37920794886541165, -0.03968498735048217], [0.04668922214772064, -0.0021212819211688825, -0.03911068114236127, 0.11787559990995954, 0.030296138331805528, 0.041465125518156364], [-0.2744887598395185, 0.10147376329210538, -0.6211495978515201, -0.2930566656169316, -0.18157480462317863, -0.15222401957476106], [0.2430188646471097, -0.0977038026717926, -0.06138783655230544, 0.2530720488103476, -0.16703239234900347, 0.3934690082320486], [-0.12373100675620202, 0.14027104587759812, -0.1543433423727151, 0.7103873064051625, -0.07470167679706408, -0.17968588084512344], [-0.04685696629988634, -0.4140954964294799, 0.09517207548779401, -0.25382556876660917, 0.206575983388577, 0.05210687262682582], [-0.07687639397876697, -0.19079987607175114, 0.6822434433467185, -0.21198698324292503, -0.02565913210414493, 0.12685363307772948], [0.08169850052998237, -0.225846349217753, 0.44446071826073763, -0.5687804760527169, 0.1436444589490828, 0.3008683372427367], [-0.27268564491341696, -0.4879452063405721, -0.38004170465937165, -0.15689999480389158, -0.20096896873697162, 0.3768546516011109], [0.04718900888026116, -0.05781685717853652, -0.6163608732496711, -0.5688668991156488, 0.11954159704254512, 0.3873349318728591]], [0.18277253901894416, -0.05562170735303923, 0.0028370952406223723, 0.05576474723910998, -0.03239505581095707, 0.0940472958208525]];
+function infer60(X){
+ const [q,k,v,f,g,o]=geo60,K=X.map(x=>mul49(x,k)),V=X.map(x=>mul49(x,v));
+ let sum=0;
+ for(const x of X){
+  const Q=mul49(x,q),a=K.map(z=>dot49(z,Q)/Math.sqrt(6)),max=Math.max(...a),e=a.map(t=>Math.exp(t-max)),s=e.reduce((p,t)=>p+t,0);
+  const h=mul49(e,V).map((t,i)=>x[i]+t/s);
+  sum+=Math.tanh(dot49(mul49(mul49(h,f).map(Math.tanh),g).map((t,i)=>h[i]+t),o))
+ }
+ return .15*sum
+}
+function thickness60(A,D){
+ const {w,h}=D,M=Math.max(w,h),u=Math.max(2,Math.round(w*144/M)),v=Math.max(2,Math.round(h*144/M));
+ const mask=new Uint8Array(u*v),out=new Float32Array(u*v);
+ let top=v,bottom=0;
+ for(let i=0;i<u*v;i++){
+  const y=i/u|0;
+  if(interpolate(A.maps,A.w||w,A.h||h,u,v,i%u,y,0)<.5){mask[i]=1;top=Math.min(top,y);bottom=Math.max(bottom,y)}
+ }
+ const scale=clip((bottom-top+1)/127,.45,1.15);
+ for(let i=0;i<u*v;i++)if(mask[i]){
+  const x=i%u,y=i/u|0,X=[];let edge=2,span=2;
+  for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+   const r=[];
+   for(const sign of [-1,1]){
+    let k=1;
+    while(x+k*dx*sign>=0&&x+k*dx*sign<u&&mask[i+k*(dx+dy*u)*sign])k++;
+    r.push((k-.5)*Math.hypot(dx,dy)/(72*scale))
+   }
+   const l=Math.min(...r),b=Math.max(...r),c=Math.sqrt(l*b);
+   edge=Math.min(edge,l);span=Math.min(span,c);
+   X.push([1,Math.min(2,5*l),Math.min(2,3*b),Math.min(2,5*c),+(dx===0),+(dy===0)])
+  }
+  const estimate=clip(infer60(X),.01,.42);
+  out[i]=scale*Math.min(.42,2.35*span,.66*estimate+.34*1.65*span)*Math.sqrt(clip(edge/.044))
+ }
+ const map=[blur(out,u,v,1)];
+ return Float32Array.from({length:w*h},(_,i)=>interpolate(map,u,v,w,h,i%w,i/w|0,0))
+}
+function shape62(A,D){
+ const {w,h,focus:q}=D,S=Math.max(w,h);
+ if(!A.hasPerson)return;
+ if(q.src62!==A.maps[0]){
+  q.src62=A.maps[0];const t=thickness60(A,D);
+  // Lift the visible surface, retaining local relief and separate depth discontinuities.
+  q.shape62=blur(t.map((v,i)=>v*q.m[i]),w,h,Math.max(1,Math.round(S/240)));
+ }
+ const t=q.shape62;D.arc62=t;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=y*w+x;if(!q.m[i])continue;
+  const gain=.34*q.m[i],dx=(t[i-1]-t[i+1])*S*gain/4,dy=(t[i-w]-t[i+w])*S*gain/4;
+  const k=.72/Math.hypot(1,dx,dy),a=D.nx[i]+dx*k,b=D.ny[i]+dy*k,l=Math.max(1,Math.hypot(a,b)/.97);
+  D.nx[i]=a/l;D.ny[i]=b/l;
+  D.depth[i]=clip(D.depth[i]+gain*t[i]*Math.max(0,1-D.depth[i])/.56)
+ }
+}
+// Query the predicted chord field along each light direction at two distances.
+function angular62(D,x,y,w,h,dx,dy,dz,r,cos){
+ const a=D.arc62,W=D.w,H=D.h,u=Math.floor((x+.5)*W/w),v=Math.floor((y+.5)*H/h),i=v*W+u,t=a[i];
+ if(!(t>.004))return cos;
+ const s=Math.max(W,H),L=Math.hypot(dx,dy);if(L<.001)return cos;
+ let response=0;
+ for(const k of [.013,.043]){
+  const X=clip(Math.round(u+k*s*dx/L),0,W-1),Y=clip(Math.round(v-k*s*dy/L),0,H-1);
+  const slope=clip(.36*(t-a[Y*W+X])/(2*k),-2,2);
+  response+=(dz+L*slope)/(r*Math.sqrt(1+slope*slope))
+ }
+ return cos+.29*smooth(.004,.035,t)*(response*.5-cos)
+}
+
 function adjust251(A){
  const D=A?.depth16,q=D?.focus;if(!q)return;
  const z=val('depth251')/100,norm=val('normal251')/100,key=z+'-'+norm+'-'+quality27();
@@ -459,7 +531,7 @@ function adjust251(A){
   refine27(q.refined,A)
  }
  const source=quality27()?q.refined:q;
- if(D.current===key)return;
+ if(D.current===key&&(!A.shape62||q.src62===A.maps[0]))return;
  const boost=(z-1)*clip(.43/Math.max(.12,q.span),.48,1.7);
  for(let i=0;i<q.depth.length;i++){
   const m=q.m[i],p=q.depth[i],delta=p-q.mid;
@@ -471,7 +543,7 @@ function adjust251(A){
   const factor=gain/Math.sqrt(1+(gain*gain-1)*(a*a+b*b));
   const keep=1-(D.flat35?.[i]||0);D.nx[i]=a*factor*keep;D.ny[i]=b*factor*keep
  }
- D.current=key;D.angle=NaN;D.z22=[blur(D.depth,D.w,D.h,1)]
+ if(A.shape62)shape62(A,D);D.current=key;D.angle=NaN;D.z22=[blur(D.depth,D.w,D.h,1)]
 }
 
 function geometry16({w,h,z},A){
@@ -1436,6 +1508,177 @@ function guideWeight46(d,w,h,x,y,i){
  return 1-smooth(.85,2.1,Math.hypot((r+g+b)/48,(r-g)/7,(b-r)/6))
 }
 
+// Cross-row attention on candidate boundary tokens, followed by a continuous contour path.
+function dark62(A,im){
+ const {w,h,maps:m}=A,b=m[0],d=im.data,S=Math.max(w,h),R=Math.round(.052*S);
+ if(R<6)return;
+ const lum=i=>d[4*i+1],warm=i=>d[4*i]-d[4*i+2];
+ for(const sign of [1,-1]){
+ let track=[];
+ function solve(){
+  const n=track.length;if(n<.045*S||track[0].y<h*.65)return;
+  let aligned=0;for(const {x,y} of track){const i=y*w+x;if(warm(i+sign*5)-warm(i-sign*5)>12)aligned++}if(aligned>.55*n)return;
+  let prev=new Float32Array(w),cost=new Float32Array(w),links=new Int32Array(n*w);
+  const score=new Float32Array(n*w).fill(-100);
+  for(let j=0;j<n;j++){
+   const {x,y}=track[j];
+   for(let u=-Math.round(R*1.18);u<=R*.36;u++){
+    const z=x+sign*u,i=y*w+z;
+    if(z<12||z>=w-12)continue;
+    const outer=lum(i-sign*3),inner=lum(i+sign*3),grad=outer-inner;
+    const edge=Math.abs(lum(i-sign)-lum(i+sign));
+    const chroma=warm(i+sign*4)-warm(i-sign*4);
+    const seam=Math.abs(lum(i+sign*5)-lum(i-sign*5))<8&&Math.abs(chroma)<5;
+    score[j*w+z]=2.4*clip((lum(i-sign*6)-lum(i+sign*2))/16)-3*clip((lum(i+sign*5)-lum(i-sign*4))/14)*clip((lum(i-sign*3)-lum(i))/12)+Math.min(2,edge/12)+Math.min(1.5,Math.abs(grad)/16)+clip(chroma/10,-.6,1)+.35*clip(grad/12,-1,1)-1.5*seam-.32*Math.abs(u)/R-1.05*u/R-2.4*(Math.abs(lum(i+sign*8)-lum(i-sign*8))<10&&Math.abs(warm(i+sign*8)-warm(i-sign*8))<8)-.5*smooth(88,150,inner)
+   }
+  }
+  for(let j=0;j<n;j++){
+   cost.fill(-1e6);
+   for(let z=12;z<w-12;z++){
+    const i=j*w+z;if(score[i]<-90)continue;
+    let sum=0,mass=0;
+    for(const dy of [-6,-3,3,6]){
+     if(j+dy<0||j+dy>=n)continue;
+     for(let dx=-4;dx<=4;dx++){
+      const k=score[i+w*dy+dx];if(k<-90)continue;
+      const a=Math.exp(.65*k-.09*dx*dx-.16*Math.abs(k-score[i]));
+      mass+=a;sum+=a*k
+     }
+    }
+    let best=-1e8;
+    for(let dx=-5;dx<=5;dx++){
+     const v=prev[z+dx]-.62*Math.abs(dx)-.55*dx*dx;
+     if(v>best){best=v;links[i]=z+dx}
+    }
+    cost[z]=best+.65*score[i]+.35*sum/(mass||1)
+   }
+   const swap=prev;prev=cost;cost=swap
+  }
+  let z=prev.indexOf(Math.max(...prev));if(prev[z]<1.25*n)return;
+  for(let j=n-1;j>=0;j--){
+   const {x,y}=track[j],a=z;z=links[j*w+z];
+   if(a<12||a>=w-12)break;
+   const k=smooth(0,6,j)*(y===h-1||track[n-1].y===h-1?1:smooth(0,6,n-1-j));
+   for(let u=-Math.round(R*1.18);u<.75*R;u++){
+    const col=x+sign*u,i=y*w+col;if(col<1||col>=w-1||m[3][i]>.15||m[4][i]>.1)continue;
+    const p=1-b[i],target=smooth(-1.2,1.2,sign*(col-a)+.5);
+    if(target<p&&sign*(col-x)<-3)continue;
+    const v=p+k*(target-p);
+    if(v>p)m[2][i]+=v-p;
+    else if(p>0)for(let l=1;l<5;l++)m[l][i]*=v/p;
+    b[i]=1-v
+   }
+  }
+ }
+ for(let y=Math.floor(.52*h);y<h;y++){
+  let x=-1,best=0;
+  for(let u=0;u<w;){
+   if(b[y*w+u]>.5){u++;continue}
+   let v=u;while(v<w&&b[y*w+v]<=.5)v++;while(v<w-R&&b[y*w+v]>.5){let a=v;while(a<w&&a-v<R*.48&&b[y*w+a]>.5)a++;if(a>=w||b[y*w+a]>.5)break;v=a;while(v<w&&b[y*w+v]<=.5)v++}
+   if(v-u>best){best=v-u;x=sign===1?u:v-1}u=v
+  }
+  if(track.length>R&&sign*(x-track[track.length-1].x)>R){const last=track[track.length-1].x;for(let k=-R;k<R;k++)if(b[y*w+last+k*sign]<.4){x=last+k*sign;break}}if(x>R&&x<w-R){for(let a=R;a>0;a--)if(b[y*w+x-sign*a]<.34&&b[y*w+x-sign*(a-3)]<.34){x-=sign*a;break}}if(track.length>R&&x>R&&x<w-R){const last=track[track.length-1].x;x=last+clip(x-last,-2,1)}const i=y*w+x;
+  let dark=0;
+  if(best>.035*S&&x>R&&x<w-R)for(let t=0;t<32;t++){
+   const a=i+sign*t;if(lum(a)<115&&warm(a)>1&&warm(a)<68)dark++
+  }
+  if(dark<3||track.length&&Math.abs(x-track[track.length-1].x)>R*.7){solve();track=[]}
+  if(dark>=3)track.push({x,y})
+ }
+ solve()
+ }
+}
+// Follow a cool white textile only from a skin-adjacent cuff into the same fabric.
+function cuff61(A,im){
+ const {w,h,maps:m}=A,d=im.data,n=w*h,r=Math.max(3,Math.round(Math.max(w,h)*.025));
+ const prior=blur(m[0],w,h,r),skin=blur(m[1],w,h,3*r),field=new Float32Array(n),queue=new Int32Array(n),dist=new Uint16Array(n);
+ let end=0;
+ for(let i=0;i<n;i++){
+  const j=4*i,R=d[j],G=d[j+1],B=d[j+2],hue=B-R;
+  if(G<130||hue< -4||hue>23||Math.abs(G-R)>12||B-G<4||m[3][i]>.1)continue;
+  field[i]=smooth(5,10,B-G)*smooth(-5,1,hue)*smooth(130,165,G);
+  if(skin[i]>.04&&m[4][i]<.02&&prior[i]<.85&&field[i]>.15){dist[i]=1;queue[end++]=i}
+ }
+ if(end<8)return;
+ function visit(i,k){
+  if(!dist[i]&&field[i]>.012&&Math.abs(d[4*i+1]-d[4*k+1])<33){dist[i]=dist[k]+1;queue[end++]=i}
+ }
+ for(let k=0;k<end;k++){
+  const i=queue[k];if(dist[i]>14*r)continue;
+  if(i%w)visit(i-1,i);if(i%w<w-1)visit(i+1,i);if(i>=w)visit(i-w,i);if(i<n-w)visit(i+w,i)
+ }
+ let growth=0;for(let k=0;k<end;k++)growth+=m[0][queue[k]]*field[queue[k]];if(growth>n*.05||end>n*.086)return;
+ const local=blur(field.map((v,i)=>dist[i]?v:0),w,h,3);
+ for(let k=0;k<end;k++){
+  const i=queue[k],p=1-m[0][i],v=smooth(.08,.58,local[i])*(1-smooth(10*r,14*r,dist[i]));
+  const gain=Math.max(0,v-p);m[0][i]-=gain;m[2][i]+=gain
+ }
+}
+// Center-query cross-attention over twelve mask/color tokens. Read immutable masks.
+const edgeNet61=[[[-0.7413662075996399, -1.2138875722885132, -1.0674163103103638, -1.1004202365875244], [0.10131878405809402, 0.3888145387172699, 0.042950041592121124, -0.16538038849830627], [-0.0340123288333416, 0.05460642650723457, -1.1893906593322754, -0.3448311686515808], [0.27728471159935, 0.5745461583137512, -0.5266494154930115, -0.3200069069862366]], [[0.3130059242248535, 0.19606471061706543, -0.06936780363321304, 0.22777976095676422], [1.1613168716430664, 0.970893919467926, 0.9778786301612854, 1.4628208875656128], [0.0021838881075382233, 0.3001214265823364, 0.5058430433273315, 0.5987066030502319], [0.06028609350323677, 0.44989219307899475, -0.24962063133716583, -0.232595756649971], [-0.11401735991239548, -0.3327407240867615, 0.5120785236358643, -0.042735159397125244], [0.43645232915878296, 0.26676830649375916, 0.23032137751579285, 0.2544500529766083], [-0.26121610403060913, 0.6912801861763, 0.23463313281536102, -0.10050927847623825], [-0.5512608885765076, -0.7824026942253113, -0.4047793447971344, -0.5845413208007812]], [[-0.2266014814376831, -0.49447324872016907, 0.30493080615997314, -0.1624259352684021], [0.2801561951637268, 0.3263077437877655, 0.14143095910549164, -0.04689812287688255], [0.24173840880393982, -0.25002291798591614, -0.1625547856092453, -0.025096150115132332], [0.9481149315834045, -0.9362626671791077, 1.4582555294036865, -1.392386794090271], [0.7559003829956055, 0.6020205020904541, 0.8323593735694885, -0.5796099901199341], [-0.14553366601467133, 0.13820037245750427, -0.3396160900592804, 0.5067349076271057], [-0.01478421501815319, 0.5335037112236023, -0.6509324312210083, -0.2354925274848938], [0.42242592573165894, -0.9016119837760925, -0.2098623663187027, 0.14336571097373962]], [[0.30055922269821167, -0.13768187165260315, -0.28559690713882446, 0.2477850764989853, -0.9736183881759644, 0.39448878169059753, -0.4573366641998291, 0.327972948551178, 0.4386575520038605, 0.18832717835903168, 0.1951162964105606, -0.14277873933315277], [0.6096273064613342, -0.3493042290210724, -0.47798916697502136, -0.11588136851787567, -0.7750529050827026, -0.07052266597747803, -1.0529236793518066, 0.17332446575164795, -0.6573982238769531, 0.42395880818367004, -0.14709337055683136, -0.20395857095718384], [0.4816455841064453, 0.08222558349370956, 0.019168861210346222, 0.10306558012962341, -0.27299314737319946, -0.21962058544158936, -0.3082611560821533, -0.1432151347398758, 0.31710970401763916, 0.44923898577690125, 0.3292044699192047, 0.17522554099559784], [-2.109421968460083, 3.2477152347564697, 2.0740303993225098, -3.201709270477295, 1.1742994785308838, -2.7196922302246094, 1.6268277168273926, -2.531073808670044, -2.5960733890533447, 1.9863637685775757, 2.817443370819092, 2.4187240600585938], [0.6272736191749573, -0.6171357035636902, -0.10464062541723251, 0.04955790936946869, -0.7733672857284546, 0.6245554089546204, -0.6806101202964783, 0.015201881527900696, 0.02954566478729248, -0.18355177342891693, 0.1728813648223877, -0.11157744377851486], [-0.20136108994483948, 0.42476701736450195, -1.1049898862838745, -0.16312746703624725, -0.23695705831050873, -0.0636729970574379, 0.22896811366081238, -0.11858862638473511, -0.5242432355880737, 0.41949594020843506, 0.7676290273666382, 0.06621329486370087], [1.00286066532135, -0.4609605669975281, 0.9051145315170288, 0.08867307752370834, -1.141931414604187, 0.600458025932312, -1.0055452585220337, -0.059789709746837616, -0.916212797164917, -0.580713152885437, -0.36677268147468567, 0.4211486279964447], [-0.2856322228908539, 0.6823472380638123, -0.41878119111061096, -0.44344013929367065, 0.9818302989006042, -0.5888235569000244, 0.9170303344726562, 0.04433917999267578, -0.35929790139198303, 0.4243583381175995, 0.8626739382743835, 0.34764599800109863]], [1.43797767162323, -3.4247283935546875, -1.1341582536697388, 2.7991368770599365, -1.4639657735824585, 2.2391645908355713, -1.5245627164840698, 2.158592462539673, 0.9031606912612915, -1.079747200012207, -2.7778141498565674, -2.069502592086792]];
+function edge61(A,im){
+ const {w,h,maps:m}=A,B=m[0],d=im.data;
+ const [Q,K,V,F,O]=edgeNet61,donors=new Int32Array(B.length),out=B.slice(),near=blur(B,w,h,3);
+ const tokens=new Float32Array(96),scores=new Float32Array(12),c=new Float32Array(8),q=new Float32Array(4),kv=new Float32Array(8),pooled=new Float32Array(8);
+ const dirs=[2,5,10].flatMap(r=>[[r,0],[-r,0],[0,r],[0,-r]]);
+ c[0]=1;
+ for(let i=0;i<B.length;i++){
+  const p=1-B[i],x=i%w,y=i/w|0;
+  if(near[i]<.006||near[i]>.994||m[3][i]>.6)continue;
+  let diff=0,lo=p,hi=p,donor=i,best=-1;
+  for(let j=0;j<12;j++){
+   const [dx,dy]=dirs[j],n=clip(y+dy,0,h-1)*w+clip(x+dx,0,w-1),s=1-B[n],z=2*s-1;
+   const r=d[4*n]-d[4*i],g=d[4*n+1]-d[4*i+1],b=d[4*n+2]-d[4*i+2],a=(r*r+g*g+b*b)/3,u=(r+g+b)/3;
+   const k=j*8;tokens[k]=1;tokens[k+1]=z;tokens[k+2]=Math.abs(z);
+   diff+=tokens[k+3]=Math.min(2,Math.sqrt(a)/24);
+   tokens[k+4]=Math.min(2,Math.sqrt(Math.max(0,a-u*u))/18);
+   tokens[k+5]=Math.exp(-Math.sqrt(a)/10);tokens[k+6]=(Math.abs(dx)+Math.abs(dy))/10;tokens[k+7]=z*(2*p-1);
+   lo=Math.min(lo,s);hi=Math.max(hi,s);
+   const score=s*tokens[k+5]/(1+tokens[k+6]);
+   if(score>best){best=score;donor=n}
+  }
+  if(hi<.59||lo>.41||Math.abs(1-near[i]-p)>.22)continue;
+  c[1]=2*p-1;c[2]=Math.abs(c[1]);c[3]=diff/12;
+  q.fill(0);kv.fill(0);
+  for(let j=0;j<4;j++)for(let k=0;k<4;k++)q[k]+=c[j]*Q[j][k];
+  for(let j=0;j<8;j++)for(let k=0;k<4;k++)kv[j]+=.5*K[j][k]*q[k];
+  let max=-Infinity,sum=0;
+  for(let j=0;j<12;j++){
+   let a=0;for(let k=0;k<8;k++)a+=tokens[8*j+k]*kv[k];
+   max=Math.max(max,scores[j]=a)
+  }
+  pooled.fill(0);
+  for(let j=0;j<12;j++){
+   const a=Math.exp(scores[j]-max);sum+=a;
+   for(let k=0;k<8;k++)pooled[k]+=a*tokens[8*j+k]
+  }
+  c.fill(0,4);
+  for(let j=0;j<8;j++)for(let k=0;k<4;k++)c[k+4]+=pooled[j]*V[j][k]/sum;
+  let logit=0;
+  for(let j=0;j<12;j++){
+   let t=0;for(let k=0;k<8;k++)t+=c[k]*F[k][j];
+   logit+=O[j]*Math.tanh(t)
+  }
+  const pred=1/(1+Math.exp(-logit)),gain=(.81-.41*c[2])*(1-smooth(.03,.6,m[3][i]))*smooth(.04,.55,Math.abs(pred-.5)*2);
+  const next=clip(p+gain*(pred-p));out[i]=1-next;
+  donors[i]=donor
+ }
+ const avg=blur(out,w,h,1);const orig=m.map(a=>a.slice());
+ for(let i=0;i<B.length;i++){
+ 
+  if(out[i]===B[i])continue;
+  const p=1-B[i],n=donors[i];out[i]=B[i]+((.35*out[i]+.65*avg[i])-B[i])*.70*smooth(.015,.18,Math.min(p,1-p));const t=1-out[i];
+  if(t<=p)for(let k=1;k<5;k++)m[k][i]*=t/Math.max(p,1e-6);
+  else{
+   const den=orig[1][n]+orig[2][n]+orig[3][n];
+   if(den<.05)m[2][i]+=t-p;
+   else for(let k=1;k<5;k++)m[k][i]+=(t-p)*orig[k][n]/den
+  }
+ }
+ const sm=blur(out,w,h,1);for(let i=0;i<B.length;i++){if(out[i]===B[i]||m[3][i]>.12)continue;const a=1-out[i],b=1-sm[i];if(a<.05||b<.05)continue;const t=.8*a+.2*b;for(let k=1;k<5;k++)m[k][i]*=t/a;out[i]=1-t}
+ B.set(out)
+}
+
 function coverage45(A){
  const {w,h,maps:m}=A,b=m[0],local=blur(b,w,h,2);
  for(let i=0;i<b.length;i++){
@@ -1806,7 +2049,7 @@ function* compute25(A,W,H,active,res,cache){
    }
    beam*=1+(spill14-1)*(1-person13);
    const top18=crown*smooth(.27,.91,dy/r);
-   const cos0=(dx*nx+dy*ny+dz*nz)/r;
+   const plane62=(dx*nx+dy*ny+dz*nz)/r,cos0=D?.arc62&&person13>.1?angular62(D,x,y,w,h,dx,dy,dz,r,plane62):plane62;
    const front30=face30*smooth(.02,.74,dz/r);
    const cos=cos0+top18*Math.max(0,dy/r-cos0)+.34*front30*(dz/r-cos0);
    const facing=smooth(-.22,.45,dz/r),width=.015+soft*.52*(.22+.78*soft42)*wrap14/(1+r*.45),base43=clip(.5*(cos+Math.hypot(cos,width)))*(.99-.11*soft)+(.01+.11*soft)*wrap14*facing;
@@ -2751,7 +2994,7 @@ async function analyze(b,estimate=false){
  if(!maps&&parserMode==='GPU'){parser.close();parser=null;await initializeParser(true);maps=parsePerson(im)}
  await step256('细化头发与材质边缘',22,31);
  const A={w,h,maps,texture:texture24(im)};
- if(maps){refine255(A,im);refineHands43(A,im);limbs45(A,im);cleanSubject42(A,im);contact46(A,im);coverage45(A);maps=A.maps;await step256("识别上衣、裙裤与腿部",26,31);A.color253=new Float32Array(w*h).map((_,i)=>(im.data[4*i]-im.data[4*i+2])/255);setup253(A,im);material43(A,im);A.lower.softLum=A.rims[5];const bg=maps[0],wide=blur(blur(bg,w,h,9),w,h,9);A.edge=[wide.map((a,i)=>smooth(.015,.54,a)*(1-bg[i]))]}
+ if(maps){refine255(A,im);refineHands43(A,im);limbs45(A,im);cleanSubject42(A,im);contact46(A,im);A.shape62=estimate?$('shape62').checked:targetMap?.shape62;A.useEdge61=estimate?$('edge61').checked:(targetMap?.useEdge61??true);if(A.useEdge61){await step256('Transformer 细化人物边缘',25,26);cuff61(A,im);edge61(A,im);dark62(A,im)}coverage45(A);maps=A.maps;await step256("识别上衣、裙裤与腿部",26,31);A.color253=new Float32Array(w*h).map((_,i)=>(im.data[4*i]-im.data[4*i+2])/255);setup253(A,im);material43(A,im);A.lower.softLum=A.rims[5];const bg=maps[0],wide=blur(blur(bg,w,h,9),w,h,9);A.edge=[wide.map((a,i)=>smooth(.015,.54,a)*(1-bg[i]))]}
  try{
  if(modelReady){A.depth16=await detail251(b,A,estimate);flat35(A,im)}
  }catch(e){console.warn(e)}
@@ -3049,7 +3292,7 @@ if(document.querySelector){
  const light=[...params.children].slice(0,8),height=$('height252');
  const lamps=$('lamps'),actions=lamps.nextElementSibling,sourceNav=source.previousElementSibling;
  const only=$('only').parentElement;
- side.replaceChildren(head);
+ side.replaceChildren(head,document.getElementById('smart62'));
  function group(label,opened,...els){
   const d=document.createElement('details'),body=document.createElement('div');
   d.innerHTML='<summary>'+label+'</summary>';d.open=opened;body.append(...els);d.append(body);groups.push(d);side.append(d);return d
@@ -3587,7 +3830,7 @@ html:is(:lang(en),:lang(ja)) #lamps .card14{grid-template-columns:minmax(64px,30
 body>header{height:auto;min-height:50px;flex-wrap:wrap;padding-block:5px;gap:8px}
 @media(max-width:850px){body>header strong small{display:none}body>header strong{font-size:14px}#localeBox{padding-left:6px}body>header nav{margin-left:auto}}
 </style>
-<script>drawRig()</script><link rel="manifest" href="manifest.webmanifest">
+<script>drawRig()</script>
 <style>
 #dock{display:none}
 @media(max-width:950px),(pointer:coarse){
@@ -3619,7 +3862,15 @@ main{grid-template-columns:55% 45%!important;grid-template-rows:100%!important}
 #bottom13>#manager13,#bottom13>#rig,#bottom13>#pos14,main>aside{grid-area:1/2}
 }
 </style>
-<nav id=dock></nav><button id=leave hidden>✕</button>
+<style>
+#smart62{padding:10px;border-bottom:1px solid #45494f}#smart62 label{min-height:40px}#smart62 input{width:19px;height:19px;vertical-align:middle}
+@media(max-width:950px),(pointer:coarse){
+body{grid-template-rows:auto minmax(0,1fr) 48px!important}
+body>header #open{background:#acd6ff;color:#152330;min-height:40px}
+body input[type=range]{min-height:36px}body input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
+#dock button{min-height:44px}footer button{min-height:34px}aside{overscroll-behavior:contain}
+}
+</style><nav id=dock></nav><button id=leave hidden>✕</button>
 <script>
 (()=>{
 const q=id=>document.getElementById(id),body=document.body,small=()=>matchMedia('(max-width:950px),(pointer:coarse)').matches;
@@ -3634,7 +3885,7 @@ function span(e){let [a,b]=e.touches;return Math.hypot(a.clientX-b.clientX,a.cli
 p.addEventListener('touchstart',e=>{if(e.touches.length===2){p.onlostpointercapture();dist=span(e)}});
 p.addEventListener('touchmove',e=>{if(e.touches.length===2&&dist){e.preventDefault();let d=span(e);zoom=clip(zoom*d/dist,.32,2);dist=d;drawRig()}},{passive:false});
 p.addEventListener('touchend',()=>dist=0);
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+
 })();
 </script><style>
 #stage{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -3872,4 +4123,4 @@ body #lamps .card14{padding:3px 6px}
   e.preventDefault();undo()
  },true)
 })();
-</script></body></html>
+</script></body><script>if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)</script></html>
