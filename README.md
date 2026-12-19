@@ -1,17 +1,8 @@
 # Light Editor · 光照修改器
 
-## Volume · 实验版 / Experimental
-
-人物优先 → 人物厚度（默认 85%，0% 恢复原效果）。侧面和背面为估算的灰色代理几何。厚度影响表面朝向和遮光。
-
-Subject thickness controls proxy geometry, normals and occlusion. Set it to 0% to revert. Hidden geometry is approximate. [Credits](VOLUME-CREDITS.txt)
-
-
-**Volume**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
+**0.0.2 Studio Contact**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
-
-[在线使用 / Open Light Editor](https://xyfzlh.github.io/LightEditor/)
 
 <a id="zh"></a>
 
@@ -29,7 +20,7 @@ Subject thickness controls proxy geometry, normals and occlusion. Set it to 0% t
 
 ### 下载与运行
 
-1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-Volume.html`。
+1. [下载浏览器版 ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio-contact/LightEditor-0.0.2-Studio-Contact.zip)，解压后用桌面版 Edge 或 Chrome 打开 `LightEditor-0.0.2-Studio-Contact.html`。
 2. 模型已内置，照片在本机处理，无需启动 EXE 或服务器。请保留原片。
 3. 默认简体中文。点击名称旁的语言图标可切换繁體中文、English 或日本語。
 
@@ -45,7 +36,7 @@ Subject thickness controls proxy geometry, normals and occlusion. Set it to 0% t
 
 - **多灯布光**　八种灯罩配置，支持色温、RGB、光束范围、硬度及背景投影。
 - **人物与材质**　分别调整面部、头发、衣物和下半身受光。单张照片的深度与光源方向是估计值，复杂遮挡可能导致误差。
-- **RAW 工作流**　支持部分相机 RAW 文件。导出「原始文件」会保留原始数据和元数据，不写入布光效果。虚拟 CMOS 支持从 JPG、PNG 布光后导出 12 位线性 DNG，预留 1 EV 高光空间。无法恢复原片已丢失的数据。
+- **RAW 工作流**　支持部分相机 RAW 文件。导出「原始文件」会保留原始数据和元数据，不写入布光效果。线性 DNG 由 8 位工作图转换，不能恢复传感器原始精度。
 - **性能**　人物分割优先使用 GPU。深度推理使用 WebAssembly，主要布光运算仍由 CPU 完成。显卡驱动、照片尺寸和灯具数量都会影响速度。
 
 ### 构建与反馈
@@ -70,7 +61,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 ### Download and run
 
-1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.3-cmos/LightEditor-CMOS.zip). Extract it and open `LightEditor-Volume.html` in desktop Edge or Chrome.
+1. [Download the browser ZIP](https://github.com/xyfzlh/LightEditor/releases/download/v0.0.2-studio-contact/LightEditor-0.0.2-Studio-Contact.zip). Extract it and open `LightEditor-0.0.2-Studio-Contact.html` in desktop Edge or Chrome.
 2. Models are bundled. Processing runs locally without an EXE or server. Keep your originals.
 3. Use the language icon next to the title to switch from Simplified Chinese to English, Traditional Chinese or Japanese.
 
@@ -86,7 +77,7 @@ I sincerely hope this project helps you. Enjoy using Light Editor!
 
 - **Multiple lights** with eight modifier configurations, color temperature, RGB, beam spread, hardness and cast shadows.
 - **Subject and materials** with individual controls for face, hair, clothing and lower body. Depth and light direction are estimates from a single image. Complex occlusion can introduce errors.
-- **RAW workflow** with support for selected cameras. Original-file export preserves the source and metadata without applying edits. Virtual CMOS offers 12-bit linear DNG export with 1 EV of highlight headroom. It cannot recover lost source data.
+- **RAW workflow** with support for selected cameras. Original-file export preserves the source and metadata without applying edits. Linear DNG is converted from an 8-bit working image and cannot restore sensor precision.
 - **Performance** with GPU preference for segmentation. Depth inference uses WebAssembly. The CPU handles most lighting calculations. Speed depends on drivers, resolution and light count.
 
 ### Build and feedback
@@ -100,7 +91,7 @@ For **Issues**, include your Windows version, GPU, driver, image format, dimensi
 **校验下载文件 · Verify the downloaded ZIP**
 
 ```powershell
-Get-FileHash .\LightEditor-CMOS.zip -Algorithm SHA256
+Get-FileHash .\LightEditor-0.0.2-Studio-Contact.zip -Algorithm SHA256
 ```
 
 **从源码构建 · Build from source**
