@@ -303,6 +303,51 @@ function scheduleWeb(fn){
   if(busyWeb<5)run();else queueWeb.push(run)
  })
 }
+// Mirror paths are pinned to the commit that published these runtime parts.
+const runtimeHashesWeb={"0889f5b40bbf9adcb2f9dfb8":"0889f5b40bbf9adcb2f9dfb8b04d714e9c9acc06d3f06fae5dd16472c0102069","109c4f3f36dd7d8dba94f9b6":"109c4f3f36dd7d8dba94f9b61a661b0c05fbf9747629dde87df975a7684efa84","17dbce40ef318e337a31f9f9":"17dbce40ef318e337a31f9f9727af2857e6765958fb23f2776c8fec5d921e542","1ac500e568bf25634f8bd784":"1ac500e568bf25634f8bd78499b08c104b296bddd587554e53d659b51ac88692","2a31d1d73d0cb99d1a5ad29e":"2a31d1d73d0cb99d1a5ad29e2fd5b22707a37a30069eaf7bf5018482fe166a74","2b9b10075df9834f87990ff1":"2b9b10075df9834f87990ff157b0b9216e5ab6c277fee6b56778302d7f88807c","2dda5285d53e4d2029d2bb08":"2dda5285d53e4d2029d2bb082c05584941c8de36d3e7bbb165380517df524cc9","3146cf9bede5b97f03bc573e":"3146cf9bede5b97f03bc573ee4cb9544c403dbdc0db31567bc9edd3d9c78a593","3337d8f9c73ffc66f9ae52d6":"3337d8f9c73ffc66f9ae52d6be3e27bef3de63dfd90a2bb8f5a43ac7447e8bd8","35ff3f5f0ea812e764d83338":"35ff3f5f0ea812e764d83338b28edbf66d2fdd3c83d49b586e8d9655c1d226ad","386cd3ea4961e944082a4c16":"386cd3ea4961e944082a4c16a54e329b7dc6cb9c670051fb9168ad396a43cc38","3b6f9c54bf2e21df09fc7f62":"3b6f9c54bf2e21df09fc7f62e4c1711954259dea9aa1fcf753af5078d246e137","4d8d8d649a27c2bbe5df1e43":"4d8d8d649a27c2bbe5df1e43253feda69cd29b8403186a36dd4e600ccd651732","4d9169d328d3019e0a6b1bc4":"4d9169d328d3019e0a6b1bc44df1e3d2656676f66e0f20d45dc63249ab84e13d","4e228efb641ff9589646d4df":"4e228efb641ff9589646d4df621e8f8fd93dbb4fef9990d814cdcc226bec2e39","55afb105df2ab84fbc5d1ff3":"55afb105df2ab84fbc5d1ff37e7692e0aaf391d7ac9aa5bd283444145dc4af8b","57525734f82ba99be6c4280e":"57525734f82ba99be6c4280e55ce71210c2188fc7324b2102c104a2a03394148","71a1c818ac3062395ee3429e":"71a1c818ac3062395ee3429e687e9d86f25b41e903127448732123342c2dfee0","827309f19cc0d5bc4f4cb25a":"827309f19cc0d5bc4f4cb25a19eef04e0442f7db56d8242d8e5195f1c6c66d6a","89f6b8a450bb74741fcbcb45":"89f6b8a450bb74741fcbcb457056391dc20317d9406640c73ce168237981d0df","8df67ee0641f43b61c51a985":"8df67ee0641f43b61c51a98504e2ed2ddef96cdeb3c3de8a7cc89ff582890e83","8f2b4e78cc40a6b7e192c453":"8f2b4e78cc40a6b7e192c4531f37d97765f879b3afdd6c71927a7c1162fbc65d","942ae321ab69ef6be28ec378":"942ae321ab69ef6be28ec378439efa69a800e03f6501aa0983debf24f46575a5","94608f89575b570cd40b02c1":"94608f89575b570cd40b02c16763afc4ced1fa4a0b0a3eb05adc93431655ae16","94d3eaf2a1c9f05b196a31b3":"94d3eaf2a1c9f05b196a31b39aba5bd47267ed3387b1565b43d0fd22bc9fa9ad","970db6dbbed954988326cfb1":"970db6dbbed954988326cfb14d637a304749e09c1e2ae60522dbe566cae51b72","972082ac260e410db0988f64":"972082ac260e410db0988f647e953984da205584a1c8a06aa98d2921f2705ed9","9ceb038e21cb390517f07be9":"9ceb038e21cb390517f07be9e38de52b7083aebbd65f7fd48f8468ad480a6933","9fa8eee05300ecda262385b1":"9fa8eee05300ecda262385b17f00094f19ff51484fa684083febebf2cf8a0498","a7a7a34337c35b8598bdf9ed":"a7a7a34337c35b8598bdf9ed49dd3d93b0bceb703852ea8985ab6d3e12d4a608","a863574b05240451fd0ccd69":"a863574b05240451fd0ccd69861b61acd08cbcd35765d1686565952afbcc7522","ac0d49d45b341a3a0dba5120":"ac0d49d45b341a3a0dba51208b7219cd746857daa34b2c4e526082080069fc5f","ae53b7acdf1eae58e46e5c33":"ae53b7acdf1eae58e46e5c33a0901c3c8487feddcc64c0c26630b694b828b7a4","b2c24dff97c9fde926abcae1":"b2c24dff97c9fde926abcae1fa692fc555734ba57879c104ea4deb1e3a3f6b52","b7f749612da54fa296a94333":"b7f749612da54fa296a943333c390c45d00f039677a58524531b47fadf7cbf85","ba12be98cc5c879d4e417af1":"ba12be98cc5c879d4e417af1d96c95274cc4d446356b480696ca06f127b24023","ba131e70c2805900ae655b5a":"ba131e70c2805900ae655b5a8e7033a557d39ff77a88fe22b162306b6ebfe515","bd06b54a477e2d4494b617fb":"bd06b54a477e2d4494b617fb6557e16087cc08e6879e90c27e6ff15459abcac3","c20cfd62e335891f110b1bd9":"c20cfd62e335891f110b1bd9a1f642c108948ec3b549c544bacdc6418deddda1","c88fc3e7329a3038dd0cacaf":"c88fc3e7329a3038dd0cacaf953213e281953578b4f15aaabc2577e29c979adb","d4069d9f7f1701872de19ff2":"d4069d9f7f1701872de19ff2d8ed2895c62bba7897ccec4c3afaa0fb2f766e1b","d54d954fd90c5960517fff40":"d54d954fd90c5960517fff406b29eb102a82fe2bcee5da85e5e2360632b075a0","d66c670bc2099bd4d78c8171":"d66c670bc2099bd4d78c8171462291061748a49a237c76ee3f95b397f6acc17e","d70bf776a6bcd8af5d81eaa7":"d70bf776a6bcd8af5d81eaa71ca8e081a7fe30fd36322e830231528e25ff9573","eeea6dfdd51d07c0e1bad53c":"eeea6dfdd51d07c0e1bad53c31fc39468fe1d1c9c798fbfd849074d5c28a3979","f69a86da52108926cdcc41a9":"f69a86da52108926cdcc41a9495498db38937193949fb1a21b99eff115b20093","ff94d14dbeb87a8d1949a8f9":"ff94d14dbeb87a8d1949a8f97b2dac91d67e71b4fec15021bd443c468ada973c"}
+const revisionWeb='ceb68b925b2c19097ded763a1057f647bfae5679'
+const originsWeb=[
+ './runtime11/',
+ 'https://cdn.jsdmirror.com/gh/xyfzlh/LightEditor@'+revisionWeb+'/runtime11/',
+ 'https://gh-proxy.org/https://raw.githubusercontent.com/xyfzlh/LightEditor/'+revisionWeb+'/runtime11/'
+]
+let preferredWeb=0,preferUntilWeb=0
+// Hedge slow transfers. Only verified bytes may win or enter the cache.
+function downloadWeb(key,checked,retry){
+ const first=Date.now()<preferUntilWeb?preferredWeb:0
+ const order=first?[first,0,first===1?2:1]:[0,1,2]
+ return new Promise((resolve,reject)=>{
+  const running=new Set(),errors=[]
+  let next=0,timer,finished=false
+  function start(){
+   if(finished||next>=order.length)return
+   clearTimeout(timer)
+   const id=order[next++],controller=new AbortController()
+   running.add(controller)
+   const timeout=setTimeout(()=>controller.abort(),30000)
+   if(next<order.length)timer=setTimeout(start,4000)
+   const url=originsWeb[id]+key+'.bin'+(retry&&!id?'?retry='+Date.now():'')
+   fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:retry?'reload':'default'})
+    .then(checked).then(buf=>{
+     if(finished)return
+     finished=true
+     clearTimeout(timer)
+     for(const other of running)if(other!==controller)other.abort()
+     if(id!==0||first!==0){
+      preferredWeb=id
+      preferUntilWeb=id?Date.now()+90000:0
+     }
+     resolve(buf)
+    }).catch(e=>{
+     if(finished)return
+     errors.push(['GitHub','JSDMirror','GH-Proxy'][id]+' '+(e.name==='AbortError'?'超时':e.message))
+     if(next<order.length)start()
+     else if(errors.length===order.length){finished=true;reject(Error(errors.join(' / ')))}
+    }).finally(()=>{clearTimeout(timeout);running.delete(controller)})
+  }
+  start()
+ })
+}
 async function fetchPartWeb([key,length]){
  const path='./runtime11/'+key+'.bin',cache=await cacheWeb
  async function checked(res){
@@ -310,21 +355,20 @@ async function fetchPartWeb([key,length]){
   const buf=await res.arrayBuffer()
   if(buf.byteLength!==length)throw Error('分块长度异常')
   const digest=await crypto.subtle.digest('SHA-256',buf)
-  if(Array.from(new Uint8Array(digest,0,12),n=>n.toString(16).padStart(2,'0')).join('')!==key)throw Error('分块内容异常')
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==runtimeHashesWeb[key])throw Error('分块内容异常')
   doneWeb.add(key)
   return buf
  }
  if(cache)try{const hit=await cache.match(path);if(hit)return await checked(hit)}catch{cache.delete(path).catch(()=>{})}
- for(let i=0;i<3;i++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000)
+ for(let attempt=0;attempt<2;attempt++){
   try{
-   const buf=await checked(await fetch(path+(i?'?retry='+Date.now():''),{signal:controller.signal,cache:i?'reload':'default'}))
+   const buf=await downloadWeb(key,checked,attempt)
    if(cache)cache.put(path,new Response(buf)).catch(()=>{})
    return buf
   }catch(e){
-   if(i===2)throw Error('模型下载失败 '+key+' · '+(e.name==='AbortError'?'连接超时':e.message)+'。请检查网络或 VPN 后重新导入，已下载的分块可复用。')
-   await new Promise(ok=>setTimeout(ok,500*(i+1)))
-  }finally{clearTimeout(timer)}
+   if(attempt)throw Error('模型下载失败 '+key+' · '+e.message+'。请检查网络后重新导入，已下载的分块可复用。')
+   await new Promise(ok=>setTimeout(ok,750))
+  }
  }
 }
 function liteAsset(id){
@@ -5350,7 +5394,7 @@ async function modelsOnline(){
  const parts=ids.flatMap(id=>partsWeb[id][1])
  const progress=()=>{
   const done=parts.reduce((n,[key])=>n+Number(doneWeb.has(key)),0)
-  phase256('加载本地分析模型 '+done+' / '+parts.length,2+4*done/parts.length)
+  phase256('加载本地分析模型 '+done+' / '+parts.length+(preferredWeb&&Date.now()<preferUntilWeb?' · 备用线路':''),2+4*done/parts.length)
  }
  progress()
  const timer=setInterval(progress,350)
