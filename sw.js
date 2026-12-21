@@ -1,8 +1,9 @@
-const version='le-shell-14-web'
+const version='le-shell-gpu-7-web'
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()
  await caches.delete('lighteditor-diffusion-70')
+ await caches.delete('le-shell-14-web')
 })()))
 self.addEventListener('fetch',e=>{
  const req=e.request
