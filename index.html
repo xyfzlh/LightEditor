@@ -1338,6 +1338,29 @@ function condition73(A,S,W,H,coverage,background,depth,raw){
 }
 
 const inputs69=new WeakMap();
+const gateWeights12=[[[-0.22786695075911256, 1.0156746745801732, 0.36193268975445003, 0.5516915289140397, 1.2811197036456856, 1.6292886122027082], [0.47296641276467183, -0.3749374873161537, 0.9019318968363531, 0.017850843502635032, -0.7486398606700225, 0.36426131078510343], [-0.9583596255373966, 0.9697216212819872, 0.8510800602705052, 0.009806225872488401, -0.2325225561958659, -0.0946031788774433], [1.0780700555482288, -0.2003140920684015, -0.14364300060796817, 0.44178948787836686, -0.8115986644043706, -0.018900707282300738], [0.4654457628903113, -0.5479286021582487, 1.0181921668132499, -0.37388879417423265, -0.5443035166592495, -0.8219559514149406], [-0.9089666942143347, 0.5343548826276462, 0.07792594098315482, -0.25001419311639594, 0.35176591351758557, 0.1342283696671225], [0.45097435253600004, 0.33949879434448543, -1.359290237751509, 0.016882797392562876, 0.4938486124157353, -0.3157695518315453], [0.07532251265477648, 0.8417701699953333, -0.788585025371711, 0.5117749292516371, 0.3146898106978484, -0.3161986230000168], [0.0012451630115581146, -1.009527645063654, 0.7153570686446135, 0.7304955363317069, 0.5408525899942204, 0.39331091076083036], [0.38940246856338606, -0.010815241266383812, 0.5806808806471065, -0.5116687836598744, 0.45267126134158414, -0.8821648867862177], [0.6300599573154115, -0.6769670522235736, -0.2521272743898044, 0.09003658845142334, -0.20902536029570765, -1.0120908381831004], [-0.49205867160874944, -0.7735422848586443, 0.47228047894118236, -0.5754146865082399, 0.1965037165348657, 0.46168313034104247]], [-0.22394833564844857, 0.5788084021152698, 0.5968761824205665, 0.48611232902868334, -0.19179333306919483, -0.3300018602498821, 0.21970175488834878, -0.18217000939209257, -0.6034907802407694, 0.7112360367142726, -0.45350447463475285, -0.31342788140794703], [[-0.42471382934646607, -0.245639377843549, 0.15457953307761613, 0.6892080250904351, -0.9089226012518916, 0.2978693508636083], [-0.22756111002999435, -1.0407044381540502, -0.35431857618936724, 0.5093710079808831, -0.0071772938951981365, 0.26435140878772373], [-1.2109904163941079, 0.46163466805266334, 0.0406232699652647, -0.11910548262994335, 0.08790212215932426, 0.02733407737012132], [0.4229151159749803, -0.8863858488512769, -0.7721559678750796, -0.074359153865828, 0.3831785070683388, -0.12095456001633995], [0.13893583748158103, -0.6897476037108972, 0.4381143640719022, -0.789011580167627, 0.6244669125821503, -0.4614224144396689], [-0.9960524618455255, 1.5549686515223258, 0.37179129171351494, -0.188005693786303, 0.08571080662158512, -0.019736050440119245], [1.0103870540642625, 0.47719770803127903, -1.1962989090672373, -0.0872421611709771, 0.42502167358624215, 0.10322735957189916], [0.124448341141829, 0.71091586808908, -0.5547040629841753, -0.04442580163330411, -0.4775101132036203, 0.4107342045381828], [0.5666488267302279, -0.7404639115037551, 1.2821123492945599, -0.40362435137759123, -0.6039616126533262, 0.3195778155167645], [-0.6312996359830352, -1.4322219505386025, -0.27285718499599376, -1.0217939034337362, 0.21363637750140635, -0.07933564572604244], [1.1420498907710355, 0.42911354655381734, 0.43076730338994723, -0.771953348825259, 0.5559810553011981, 0.042108594323047574], [0.07879124881768786, -0.1058422869711136, 1.1761995622265848, 0.39800102603955995, 0.3842030066781072, 0.2772327427278981]], [-0.46669329149227334, -0.46425409347698715, -0.42337303328285775, -0.3239711320183229, -0.13464786764006437, -0.06243687723666682]];
+// Store texture axes and the six learned gates once per guide, shared by CPU lanes.
+function addGates12(A,W,H,info){
+ const [w,b,v,a]=gateWeights12,n=W*H
+ const planes=Array.from({length:8},()=>new Float32Array(n))
+ const u=new Float64Array(6),hidden=new Float64Array(b.length)
+ const sample=(map,i,k)=>map?.[k]?interpolate(map,A.w,A.h,W,H,i%W,i/W|0,k):0
+ const m=A.hasPerson?A.maps:null
+ for(let i=0;i<n;i++){
+  const x=planes[0][i]=sample(A.texture,i,0),y=planes[1][i]=sample(A.texture,i,1)
+  u[0]=clip(sample(m,i,1));u[1]=clip(sample(m,i,3));u[2]=clip(sample(m,i,2));u[3]=clip(sample(m,i,4))
+  u[4]=clip(Math.hypot(x,y));u[5]=clip(Math.abs(sample(A.texture,i,2)))
+  for(let j=0;j<b.length;j++){
+   let t=b[j];for(let k=0;k<6;k++)t+=w[j][k]*u[k]
+   hidden[j]=Math.tanh(t)
+  }
+  for(let k=0;k<6;k++){
+   let t=a[k];for(let j=0;j<b.length;j++)t+=hidden[j]*v[j][k]
+   planes[2+k][i]=(k<3?u[k]:1)/(1+Math.exp(-t))
+  }
+ }
+ info.push(...planes)
+}
 function prepare69(A,raw){
  let sampled5
  const coverageMaps=A.hasPerson?A.maps:null;
@@ -1354,6 +1377,7 @@ function prepare69(A,raw){
  if(A.semantic73)condition73(A,A.semantic73,W,H,coverage,background,depth,base);
  const layers=[...A.normalLayer,A.surfaceLE[0],A.surfaceLE[1],A.intrinsic[3],A.intrinsic[4],A.intrinsic[8],A.intrinsic[9],A.intrinsic[11],A.finishHD[0],A.finishHD[1],A.finishHD[2]]
  const info=sampled5??=layers.map((v,c)=>Float32Array.from({length:W*H},(_,i)=>interpolate(layers,A.w,A.h,W,H,i%W,i/W|0,c)))
+ if(A.headsCPU3>=12&&info.length===13)addGates12(A,W,H,info)
  return {depth,coverage,support,info}
  }
  const guide=region(false);
@@ -1486,7 +1510,7 @@ async function parallelSurfaceLE(A,im){
   const size=160+80*(a.levelLE??1),span=Math.max(w,h)
   const W=Math.max(1,Math.round(w*size/span)),H=Math.max(1,Math.round(h*size/span))
   const groups=two4?2:1
-  const bytes=(a.maps?28:20)*w*h+112*W*H
+  const bytes=(a.maps?28:20)*w*h+(A.headsCPU3>=12?144:112)*W*H
   const budget=(ramCPU2>=6?288:128)*1048576/groups
   const count=Math.min(H,Math.max(1,Math.floor(cores/groups)-1),Math.ceil(W*H/((a.levelLE??1)>=2?2400:4800)),
    isolatedCPU2?16:Math.min(10,Math.floor(budget/bytes)))
@@ -1560,6 +1584,9 @@ function encode65(A,im,onlyTransport=false,gpu=false,attention=null){
  // The three analytic heads share the trained value projections. Each
  // owns its own attention distribution; pairwise blending keeps unit gain.
  const six=A.headsCPU3!==3, auxiliary=new Float32Array(tokens)
+ const extended=A.headsCPU3>=12&&guide?.info?.length>=21
+ const left12=new Float32Array(tokens),right12=new Float32Array(tokens),fiber12=new Float32Array(tokens)
+ const slots12=[0,4,3,5,1,2]
  const angleTable=new Float32Array(tokens*tokens),spanTable=new Float32Array(tokens*tokens)
  const normalProj=new Float32Array(tokens),visibility=new Float32Array(tokens),matFit=new Float32Array(tokens),validKey=new Float32Array(tokens)
  if(six)for(let j=0;j<tokens;j++)for(let a=0;a<tokens;a++){
@@ -1650,6 +1677,11 @@ function encode65(A,im,onlyTransport=false,gpu=false,attention=null){
   if(gpu){gain[i-start]=soft[0][p];continue}
   const strength=six?clip((fg[p]-.08)/.82)*(.12+.16*core+.06*anatomy):0
   const rough=guide?clip(guide.info[3][i]):.6
+  const use12=extended&&strength>0
+  if(use12)for(let a=0;a<tokens;a++){
+   const [dx,dy]=dirs[a&7]
+   fiber12[a]=clip(.5-.5*((dx*dx-dy*dy)*guide.info[13][i]-2*dx*dy*guide.info[14][i]))
+  }
   if(six&&!guide)for(let a=0;a<tokens;a++){
    const t=X[a];validKey[a]=t[2];normalProj[a]=t[4];visibility[a]=t[3];matFit[a]=t[5]
   }
@@ -1658,6 +1690,10 @@ function encode65(A,im,onlyTransport=false,gpu=false,attention=null){
    for(let b=0;b<10;b++)z[b]=X[j][b];
    for(let head=0;head<3;head++){
     let peak=-Infinity,total=0,auxPeak=-Infinity,auxTotal=0;
+    let sumL=0,sumR=0
+    const gain12=use12?strength*.53:0
+    const mixL=use12&&(!A.background72||head===1)?gain12*guide.info[15+slots12[2*head]][i]:0
+    const mixR=use12&&(!A.background72||head!==2)?gain12*guide.info[15+slots12[2*head+1]][i]:0
     const mix=strength*(head===0?1:head===1 ? .85 : .72);
     for(let a=0;a<tokens;a++){
      let score=0;
@@ -1666,6 +1702,27 @@ function encode65(A,im,onlyTransport=false,gpu=false,attention=null){
      if(mix>0){
       const ix=j*tokens+a,aligned=angleTable[ix],gap=spanTable[ix];
       let physical;
+      if(use12){
+       const t=X[a],base12=(.0001+validKey[a]*validKey[a])/(1+gap)
+       const dir12=.5+.5*aligned,delta=normalProj[j]-normalProj[a]
+       let l12,r12
+       if(head===0){
+        // Broad skin diffusion and local surface continuity.
+        l12=(.45+.55*dir12)*(.1+matFit[a])/(1+2*Math.abs(t[4])+delta*delta)
+        r12=(.15+dir12)/(1+9*delta*delta+3*Math.abs(t[10]-X[j][10])+2*Math.abs(t[11]-X[j][11]))
+       }else if(head===1){
+        // Occlusion matching and directional energy balance.
+        const occ=clip(-.72*t[10]-.28*t[11]),ref=clip(-.72*X[j][10]-.28*X[j][11])
+        l12=(.08+dir12*dir12)*(.45+.55*visibility[a])/(1+12*Math.abs(occ-ref)+gap)
+        r12=(.35+.65*aligned*aligned)*(.22+.78*visibility[a])/(1+4*Math.max(0,t[4])*(1-rough)+Math.abs(t[2]-t[7]))
+       }else{
+        // Texture tensor tangent and roughness-dependent fabric response.
+        l12=(.1+fiber12[a]*fiber12[a])*(.25+.75*aligned*aligned)*(.25+.75*matFit[a])
+        r12=(.12+matFit[a])*(.15+dir12*(rough+(1-rough)*dir12))*(.55+.45*fiber12[a])/(1+4*Math.abs(t[4]-X[j][4]))
+       }
+       sumL+=left12[a]=base12*l12
+       sumR+=right12[a]=base12*r12
+      }
       if(head===0){
        const slope=normalProj[j]-normalProj[a]
        physical=1.45*aligned-2.4*slope*slope-.75*gap+.38*anatomy*(1-scales[a>>3])
@@ -1682,6 +1739,17 @@ function encode65(A,im,onlyTransport=false,gpu=false,attention=null){
     for(let a=0;a<tokens;a++){
      total+=scores[a]=Math.exp(scores[a]-peak)
      if(mix>0)auxTotal+=auxiliary[a]=Math.exp(auxiliary[a]-auxPeak)
+    }
+    if(use12){
+     let entropy12=0
+     for(let a=0;a<tokens;a++){
+      const wt=(1-mixL-mixR)*((1-mix)*scores[a]/total+mix*auxiliary[a]/auxTotal)
+        +mixL*left12[a]/sumL+mixR*right12[a]/sumR
+      if(attention){if(wt>0)entropy12-=wt*Math.log(wt)}
+      else for(let b=0;b<10;b++)z[b]+=wt*v[a][10*head+b]
+     }
+     if(attention)attention[i]+=Math.max(0,1-entropy12/Math.log(tokens))/(3*tokens)
+     continue
     }
     if(attention){
      let entropy=0,extra=0
@@ -2194,7 +2262,7 @@ function refineHands43(A,im){
 }
 
 // Linear-light tint from local, mask-normalized, unclipped colour samples.
-const NET44=[[[0.6284930072744341, -0.11869952143594889, 0.39636881717744776, -0.5700854312630351, 0.4899753474830948, 0.045437864100020285, -0.11798090247471885, 0.3005136273864189], [-0.4273701283076699, -0.005082507474272207, -0.25052504201163217, -0.15103464587472246, -0.20621984768711668, 0.3424398474924884, 0.4395117980149157, -0.5047724058896187], [-0.46480681407098773, -0.29697437611954347, -0.5146642011600283, -0.8736455305595272, 0.4016084506330926, -0.0469148595290281, 0.012687325548531282, -0.1741761695083246], [-0.8331205669770446, -0.6373955311461457, 0.016700834035530625, 0.4484931050593872, -0.21453067756100358, 0.15304297059235686, -0.10682645305015552, 0.04526232509726025], [0.28067099014297914, -0.24171013006415584, -0.11889641497452774, 0.4248431497925877, 0.2201544043503777, 0.041249535931360916, -0.00010114298947043986, -0.32078632388690775], [0.8724431614572173, 1.1095953372379803, 0.7065950335789156, 0.9819105500774411, 0.004030806174947072, -0.2557268145246286, -0.44192337122038783, -0.2909460038485583], [-0.17106084465369645, 0.9027607478604553, 0.5416675344909859, 0.1610409281364756, -0.011709298424621803, 0.2501010269919706, -0.18419105536861943, -0.2099618816427368], [0.2657223665349007, 0.030274701136661447, -0.02990294774474938, -0.1742712695906891, 0.6497717325299577, 0.019062026419087795, 0.13532263920996826, -0.019681969174756255], [-0.6121913086255609, 0.5794321966258088, -0.7631307253770917, -0.3756014704811773, 0.7718019305875599, 0.15301694607737804, 0.35353131427912143, 0.09232291158363425], [0.05741508678862923, 0.39418403005433333, 0.13921233488635168, -0.926445706417146, -0.8469794008902943, 0.2707600876860519, 0.4116935855648372, 0.22806076184817595]], [0.4914797769080765, -0.1015614187193954, 0.2262809334364307, 0.8095008766838845, -1.0556147376388305, -1.729642321469897, -0.9582662013118706, 0.4617535004481521, -0.29262046357480404, 1.9463697164854104], [0.5895343834547209, 0.46143158802820095, -1.5924211890514384, 1.2589894619614272, 0.8121922238483761, 0.9530330212482325, -0.9488525846912953, 0.23202828513284884, 0.92366442276667, -0.4802580036761915], 0.476320033794683];
+const NET44=[[[0.6350855097603446, -0.10998808476362736, 0.40293430948837844, -0.5503179274428006, 0.49006405297430655, 0.028594139649576914, -0.0995849413360478, 0.31340648386822234], [-0.4266285158843791, -0.004063458774937015, -0.2514172526412255, -0.15463425092617125, -0.19682182203946677, 0.3289919266131661, 0.44666984345838023, -0.5049062559629365], [-0.4672667812179311, -0.30007991958685554, -0.5126747373016504, -0.8797113795766737, 0.38079619344286636, -0.045071859834706574, 0.024377750263843073, -0.1633258461447484], [-0.8384686495216012, -0.6355247562618492, 0.010624003006148184, 0.4375631230431184, -0.22500407195369704, 0.1527352342725438, -0.10569627652085312, 0.024807419779161125], [0.2732203662355059, -0.24076128391355298, -0.12410029493286782, 0.40564034386276954, 0.21146772207399944, 0.04140012288268674, -0.015383317417926354, -0.3110028412187742], [0.8624134695520294, 1.1135685028366242, 0.7025207636173909, 0.9698533335273467, -0.012392534653425873, -0.2570714792016875, -0.4503585588756854, -0.28163452462212807], [-0.16626245805232742, 0.8975189357307146, 0.5407808503270194, 0.1657381049751239, -0.029214214268973335, 0.2600294206852563, -0.18131684658895855, -0.21808791287457596], [0.2640859404713101, 0.029767729137337474, -0.031573702018068896, -0.1611138906014629, 0.6715999772081949, 0.008966740252538094, 0.1436519359449235, -0.022667660936817075], [-0.6038484145508506, 0.5895467026781781, -0.7589039135039328, -0.37168938134213136, 0.7340366158402871, 0.16707345403683516, 0.34037366605425284, 0.09572512780265843], [0.07257050194068244, 0.4010352435103053, 0.14977729017231167, -0.9000732743035771, -0.8036577050488729, 0.2674642199522828, 0.43154583171637345, 0.2341612798502844]], [0.5057637374829138, -0.10431492133929067, 0.23555521304594487, 0.803789868324021, -1.0554396961425216, -1.7249516992392768, -0.9579504378823003, 0.4581854962321253, -0.28385005364975535, 1.9688514383777769], [0.5887098991187469, 0.4537887678019318, -1.5926160347582945, 1.2523609470179227, 0.806822342471251, 0.9341233094583293, -0.9486918366081429, 0.2603584987376413, 0.9145298757903619, -0.4700481088867371], 0.47640826847291134];
 // Estimate the local upper luminance tail once per image. Material masks
 // are soft at inference, unlike the annotated interiors used in fitting.
 function response44(A,im){
@@ -2303,7 +2371,7 @@ function skin38(m,A,w,h,head){
   for(let i=0;i<n;i++){
    if(!skin[i]||norm[i]<.015)continue;
    const v=s[i],a=sum[i]/norm[i],blend=strength*skin[i]*(1-protect*(1-smooth(.03,.68,norm[i])))*(.65+.35*face[i]);
-   s[i]=v+blend*(a-v)*(a>v?1:.78)
+   s[i]=v+blend*(a-v)*(a>v?.74:.62)
   }
  }
 }
@@ -2462,13 +2530,65 @@ async function cpuStage(A,key,job){
  const start=performance.now(),v=await job();
  A.times8[key]='CPU '+Math.round(performance.now()-start)+' ms';return v
 }
-async function cpuTexture(im){
- if((navigator.hardwareConcurrency||2)>=4&&typeof Worker!=='undefined')try{
-  const src=blur.toString()+';'+texture24.toString()+';const clip=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));onmessage=e=>{const v=texture24(e.data);postMessage(v,v.map(x=>x.buffer))}';
-  return await poolJobLE(src,im)
- }catch(e){console.warn('Texture worker',e)}
- return texture24(im)
+function micro14(im,t){
+ const {width:w,height:h,data:d}=im,n=w*h
+ const out=Array.from({length:6},()=>new Int8Array(n))
+ const L=new Float32Array(n)
+ for(let i=0;i<n;i++)L[i]=(.213*d[i*4]+.715*d[i*4+1]+.072*d[i*4+2])/255
+ const med=blur(L,w,h,2),wide=blur(med,w,h,6)
+ const dx=[1,1,0,-1],dy=[0,-1,-1,-1],cx=[1,0,-1,0],cy=[0,1,0,-1]
+ const pack=x=>Math.round(127*clip(x,-1,1))
+ for(let i=0;i<n;i++){
+  const x=i%w,y=i/w|0,l=L[i],u=t[0][i],v=t[1][i]
+  if(Math.abs(u)+Math.abs(v)<.035&&Math.abs(l-med[i])<.004&&Math.abs(med[i]-wide[i])<.008)continue
+  let hair=0,fabric=0,nx=0,ny=0,occ=0,glint=0,trust=0
+  let sh=0,sf=0,sn=0,so=0,sg=0,st=0
+  // Six separately normalized local attention distributions on opposing pairs.
+  for(let r=1;r<=8;r*=2)for(let k=0;k<4;k++){
+   if(x<r||x+r>=w||y<r||y+r>=h)continue
+   const step=r*(dx[k]+w*dy[k]),p=i+step,q=i-step
+   const a=r===1?L:med,delta=a[p]-a[q],bend=a[i]-.5*(a[p]+a[q])
+   const color=(j)=>Math.abs((d[j*4]-d[i*4])/255-L[j]+l)+Math.abs((d[j*4+2]-d[i*4+2])/255-L[j]+l)
+   const edge=1/(1+18*(color(p)+color(q))+12*Math.abs(delta))
+   const axis=u*cx[k]+v*cy[k],match=clip(.5+.25*(u*(t[0][p]+t[0][q])+v*(t[1][p]+t[1][q])))
+   const wh=edge*(1-axis)**2/(1+16*Math.abs(delta)+r*.35)
+   const wf=edge*(.25+Math.abs(axis))/(1+Math.abs(r-2))
+   const wn=edge*(1+.7*axis)/Math.sqrt(r)
+   const wo=edge*r, wg=edge*(1+axis)**2/r, wt=edge/(1+Math.abs(bend)*12)
+   hair+=wh*match;sh+=wh
+   fabric+=wf*clip(Math.abs(bend)*24);sf+=wf
+   const slope=wn*delta*(k%2?.7071:1)
+   nx-=slope*dx[k];ny+=slope*dy[k];sn+=wn
+   occ+=wo*clip(-bend*13);so+=wo
+   glint+=wg*clip(bend*19,-1,1);sg+=wg
+   trust+=wt*match*edge;st+=wt
+  }
+  if(!sn)continue
+  const conf=clip(trust/(st+.00001)*1.65),g=conf*7/(.45+l)
+  const ax=g*nx/sn,ay=g*ny/sn,z=1/Math.sqrt(1+ax*ax+ay*ay)
+  out[0][i]=pack(ax*z);out[1][i]=pack(ay*z)
+  out[2][i]=pack(conf*hair/(sh+.00001));out[3][i]=pack(conf*fabric/(sf+.00001))
+  out[4][i]=pack(conf*occ/so);out[5][i]=pack(conf*glint/(sg+.00001))
+ }
+ return t.concat(out)
 }
+async function cpuTexture(im){
+ const {width:w,height:h}=im
+ const count=Math.min(slots7,Math.ceil(h/112),Math.max(1,Math.floor(w*h/65000)))
+ if(typeof Worker!=='undefined'&&count>1)try{
+  const src=[blur,texture24,micro14].map(f=>f.toString()).join(';')+';const clip=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));onmessage=({data:b})=>{const v=micro14(b,texture24(b)).map(t=>t.slice(b.lo,b.hi));postMessage(v,v.map(t=>t.buffer))}'
+  const out=Array.from({length:9},(_,k)=>k<3?new Float32Array(w*h):new Int8Array(w*h))
+  await Promise.all(Array.from({length:count},async(_,k)=>{
+   const start=Math.floor(h*k/count),end=Math.floor(h*(k+1)/count),a=Math.max(0,start-16),b=Math.min(h,end+16)
+   const data=im.data.slice(4*w*a,4*w*b)
+   const part=await poolJobLE(src,{width:w,height:b-a,data,lo:(start-a)*w,hi:(end-a)*w},[data.buffer])
+   part.forEach((t,j)=>out[j].set(t,start*w))
+  }))
+  return out
+ }catch(e){console.warn('Micro surface worker',e)}
+ return micro14(im,texture24(im))
+}
+
 async function cpuMaterial(A,im){
  if(logicalCPU2>=8&&ramCPU2>=4&&A.w*A.h>=250000&&typeof Worker!=='undefined')try{
   const src='const NET44='+JSON.stringify(NET44)+',clip='+clip.toString()+',smooth='+smooth.toString()+';'+[blur,response44,material43].map(f=>f.toString()).join(';')+';onmessage=({data:{a,im,tint}})=>{if(tint)material43(a,im,true);else response44(a,im);const v=tint?a.tint43:a.tail44;postMessage(v,v.map(x=>x.buffer))}'
@@ -3318,7 +3438,7 @@ function reflect9(m,l,dx,dy,dz,r,nl){
  const v=tx*l.up[0]+ty*l.up[1]+tz*l.up[2]
  const projected=u*u/ax+v*v/ay+Math.max(0,slope-u*u-v*v)/Math.sqrt(ax*ay)
  // Normalize the stretched lobe so rotating a fiber does not add energy.
- const stretch=m.fiber*.91
+ const stretch=clip(.94*m.hair+.82*m.silk+.10*m.weave,0,.94)
  const den=nh*nh+projected*(1-stretch*axis)/Math.sqrt(1-stretch*stretch)
  const D=1/(Math.PI*Math.sqrt(ax*ay)*Math.max(.0001,den*den))
  const f0=clip(.034+.51*m.conductor+.042*m.coat+.021*m.silk+.026*m.hair,.025,.85)
@@ -3328,13 +3448,15 @@ function reflect9(m,l,dx,dy,dz,r,nl){
  const area=Math.min(.34,.25*(l.radius21/r)**2)
  const gate=smooth(0,.24,nl)
  const lobe=(s,q)=>q/(q+area)*Math.exp(-s/(q+area))
- const fine=1.35*Math.tanh(energy*2.4/1.35)
- const skin=m.skin*(.055*lobe(slope,.18)+.17*m.oil*lobe(slope,.027))
- const strandSlope=slope*(1-.84*axis)
- const fiber=m.hair*(.21*lobe(strandSlope,.028)+.085*lobe(strandSlope,.14))
- const silk=m.silk*.22*lobe(slope*(1-.72*axis),.061)
- const fuzz=m.weave*.089*(1-hz)**2
- return fine*(1-.30*m.skin-.45*m.weave)+gate*(skin+(fiber+silk+fuzz)*clip(1+.38*m.fold,.62,1.38))
+ const polish13=clip(m.conductor+.85*m.coat+.55*m.silk+.30*m.hair)
+ const limit13=1.45+.75*polish13
+ const fine=limit13*Math.tanh(energy*(2.55+.85*polish13)/limit13)
+ const skin=m.skin*(.046*lobe(slope,.145)+.26*m.oil*lobe(slope,.021))
+ const strandSlope=slope*(1-.91*axis)
+ const fiber=m.hair*(.37*lobe(strandSlope,.021)+.11*lobe(strandSlope,.098))
+ const silk=m.silk*.39*lobe(slope*(1-.82*axis),.047)
+ const fuzz=m.weave*.135*(1-nl)**2*(.45+.55*nh)
+ return fine*clip(1-.33*m.skin-.65*m.weave,.18,1)+gate*(skin+(fiber+silk+fuzz)*clip(1+.38*m.fold,.62,1.38))
 }
 // Screen-space visibility on one surface. Never bridge a gap in its mask.
 function visibility10(T,patch,x,y,w,h,dx,dy,dz,radius,options,softness,draft){
@@ -3382,7 +3504,7 @@ function* compute25(A,W,H,active,res,cache){
  const faceGain13=val("face13")/100||0;
  const trans38=$('sss38').checked?val('trans38')*.01:0;
  const strength70=mix70;
- const key=JSON.stringify([A.levelLE,A.depthLE,A.normalLE,strength70,mix44,trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,gloss,hairGain,hairBack,dressBack,A.lower?.rev]);if(A[cache]?.key===key)return A[cache];
+ const key=JSON.stringify([A.headsCPU3,A.levelLE,A.depthLE,A.normalLE,strength70,mix44,trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,gloss,hairGain,hairBack,dressBack,A.lower?.rev]);if(A[cache]?.key===key)return A[cache];
  
 
  const head18=subject18(A);const lights=active.map(l=>{
@@ -3395,7 +3517,8 @@ function* compute25(A,W,H,active,res,cache){
 
  }),scale=res/Math.max(W,H),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale)),T=A.transport;
 
- const maps=Array.from({length:8},()=>new Float32Array(w*h));
+ const microOn=A.headsCPU3===18&&!draft25
+ const maps=Array.from({length:microOn?13:8},()=>new Float32Array(w*h));
  for(let i=0;i<w*h;i++){
   if(!(i&255))yield;
   const x=i%w,y=i/w|0;
@@ -3526,20 +3649,34 @@ function* compute25(A,W,H,active,res,cache){
    const diffuse33=(1+strong33*(body33*.10+cloth33*.08))*m.diff9
    const direct9=smooth(-.06-.32*soft,.44,nl9)
    const wrap10=clip((nl9+.28)/1.28)
-   strength*=(.18+.82*direct9)*(1-.11*m.weave*(1-direct9))
+   // Lift light-facing midtones without raising ambient exposure.
+   const key13=1+direct9*(.19+.12*clip(nl9)+.08*m.weave-.09*face30)
+   strength*=key13*(.12+.88*direct9)*(1-.16*m.weave*(1-direct9))
    const skinScatter10=trans38*m.skin*incidence*key44*cast10*(.52+.48*localVis10)*wrap10*(1-direct9)*.26
+   // Signed tangent light and axial half-vector moments survive opposing lights.
+   if(microOn&&incidence>0){
+    const e14=incidence*vis*clip(nl9)*(.213*l.rgb[0]+.715*l.rgb[1]+.072*l.rgb[2])
+    const dot14=(dx*m.nx+dy*m.ny+dz*m.nz)/r
+    const x14=dx/r-dot14*m.nx,y14=dy/r-dot14*m.ny
+    const hx14=x14-m.nz*m.nx,hy14=y14-m.nz*m.ny
+    const norm14=e14/(.045+hx14*hx14+hy14*hy14+.35*(size/r)**2)
+    maps[8][i]+=e14*x14;maps[9][i]+=e14*y14
+    maps[10][i]+=norm14*(hx14*hx14-hy14*hy14)
+    maps[11][i]+=norm14*2*hx14*hy14
+    maps[12][i]+=e14
+   }
    const spec9=gloss>0&&beam>.00001?reflect9(m,l,dx,dy,dz,r,nl9)*incidence*vis*gloss*glint14*hairMix:0
    if(strong33>0&&gloss>0&&cos0>0&&(body33+cloth33)>.001){
     const nh33=half65;
     const broad33=nh33**(12-7*soft);
     const band33=nh33**(42-27*soft);
     shine+=strong33*gloss*smooth(0,.38,cos0)*(
-     body33*(1-.42*face30)*(.32*broad33+.36*band33)+
-     cloth33*(.12*broad33+gloss33*(.22*broad33+.58*band33))*(.72+.68*m.fold))
+     body33*(1-.42*face30)*(.16*broad33+.33*band33)+
+     cloth33*(.045*broad33+gloss33*(.14*broad33+.70*band33))*(.72+.68*m.fold))
    }
    for(let c=0;c<3;c++){
     const f=strength*l.rgb[c]*diffuse33;
-    maps[c][i]+=f+skinScatter10*[1,.53,.32][c];
+    maps[c][i]+=f+skinScatter10*l.rgb[c]*[1,.53,.32][c];
     const reflect44=1+tail44*(.69*m.hair+.56*m.cloth+.23*m.skin)-mix44*face30*(.12+.18*high44);
     const topFiber44=incidence*crown*high44*mix44*hairBack*(.09+.16*clip(alignment))*(.35+.65*vis);
     maps[c+3][i]+=spec9*l.rgb[c]+reflect44*((residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*((.32-.10*m.hair-.08*m.weave)*shine*glint14+.08*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
@@ -3548,7 +3685,7 @@ function* compute25(A,W,H,active,res,cache){
  }
  skin38(maps,A,w,h,head18);
  balanceFace30(maps,A,w,h,head18,faceGain13);
- if(A.maps){yield* soften37(maps,A,w,h);yield* clothLightLE(maps,A,w,h)}
+ if(A.maps){const light14=maps.slice(0,8);yield* soften37(light14,A,w,h);yield* clothLightLE(light14,A,w,h)}
  return A[cache]={key,w,h,maps}
 }
 // Filter incident light only. Preserve texture and avoid crossing material boundaries.
@@ -3607,7 +3744,7 @@ function* clothLightLE(planes,A,w,h){
  }
  if(!any)return
  for(let c=0;c<planes.length;c++){
-  const a=planes[c],strength=c>=3&&c<6?.16:.76
+  const a=planes[c],strength=planes.length===1?.76:c>=3&&c<6?.065:c<3?.43:.76
   for(let i=0;i<n;i++){
    if(!(i&65535))yield
    tmp[i]=link[i]?a[i]+link[i]*(tmp[i-w]-a[i]):a[i]
@@ -3647,7 +3784,7 @@ function* soften37(m,A,w,h){
    for(let i=0;i<n;i++){
     if(!(i&32767))yield;
     const a=src[i],l=left[i],b=right[i];
-    const mix=(1-bg[i])*(1-.68*hair[i])*(.55+.41*skin[i])*(c>=3&&c<6?.32:1);
+    const mix=(1-bg[i])*(1-.68*hair[i])*(.55+.41*skin[i])*(c>=3&&c<6?.14:c<3?.64:1);
     tmp[i]=a+mix*((l?l*(src[i-stride]-a):0)+(b?b*(src[i+stride]-a):0))
    }
    src.set(tmp)
@@ -4494,10 +4631,11 @@ function* bounce40(A,F,W,H){
  }
  return A.bounce40={w,h,F,key,source:A.maps,maps,hi:[hi]}
 }
-function* render34(data,w,top,fullH,A,probe=null,layer=0){
+function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null){
  const remove=(100-val('keepLight'))/100,ex=val('ex')/100,sh=val('sh')/100,hi=val('hi')/100,k=val('amount16')*.0027,rim=val('rim')*.003,zone=$('zone').selectedIndex;
  update253(A);if(zone&&(!A.maps||zone===5&&!A.lower?.valid))return;
  const F=probe?probe.F:yield* field(A,w,fullH),reach=reach19(A);
+ const micro14map=!probe&&F?.maps[12]&&A.headsCPU3===18?(tile14||A.texture):null
  const B=!probe&&(layer||($('sss38').checked&&val('spill40')))?yield* bounce40(A,F,w,fullH):null;
  const soft=F&&A.softLE?.gain&&zone!==2?val('softKeyLE')/100:0;
  if(!(soft||remove||ex||sh||hi||k||rim||F||B))return;
@@ -4540,7 +4678,7 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0){
   const fill=shadowLoss67<.58?1-shadowLoss67:.12+.30/(1+(shadowLoss67-.58)/.30);
   // Compress incident energy before multiplying by albedo to retain midtone detail.
   const preserve67=person*(1-remove),gain= gain67(peak,lit,skin,hair29);
-  const boost=(.84+contrast31*(.32+.19*lit/(1+lit)))/Math.sqrt(1+lit*(.34+.31*skin));
+  const boost=(.84+contrast31*(.32+.19*lit/(1+lit)))/Math.sqrt(1+lit*(.255+.265*skin));
   const keyEV=soft?clip(atFast(A.softLE.gain),-.45,.35)*soft*person:0;
   const keyResponse=2**(keyEV*(keyEV>0?1-peak:1));
   const diffuse67=(1-preserve67*(.72-1.26*gain))*keyResponse;
@@ -4551,6 +4689,25 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0){
   const shadow67=1-.14*preserve67*smooth(.02,.57,shade)*(1-smooth(.12,.82,lit));
   const texture31=hair29?clip(sample(A.texture,A,2),-1,1):0;
   const cloth33=F?clothHD:0;
+  let key14=1,spec14=1
+  if(micro14map&&room>0&&hair29+cloth33>.025){
+   const e14=sample(F.maps,F,12)
+   if(e14>.00001){
+    const read14=k=>tile14?tile14[k][j]:atFast(micro14map[k])
+    const inv14=1/(e14+.008)
+    const ax14=read14(0),ay14=read14(1)
+    const align14=clip((ax14*sample(F.maps,F,10)+ay14*sample(F.maps,F,11))*inv14,-1,1)
+    const slope14=(read14(3)*sample(F.maps,F,8)+read14(4)*sample(F.maps,F,9))*inv14/127
+    const hair14=hair29*read14(5)/127
+    const weave14=cloth33*read14(6)/127
+    const silk14=cloth33*clip(A.finishHD?atFast(A.finishHD[0]):1-roughHD)
+    const fiber14=clip(hair14+.82*silk14+.34*weave14)
+    const mask14=clip(hair29+cloth33)*(1-skin)*clip(splitMix)
+    const cavity14=read14(7)/127,crest14=read14(8)/127
+    key14+=mask14*clip(slope14*(.74+.61*weave14+.24*hair14)-.21*cavity14,-.29,.34)
+    spec14+=mask14*clip(align14*(.88*fiber14-.12*weave14)+slope14*(1.1+.74*fiber14)+crest14*(.44+.61*fiber14)-.46*cavity14,-.72,1.32)
+   }
+  }
   // A scalar exposure correction leaves original RGB and subpixel texture intact.
   const roughLE=roughHD,grainLE=sample(A.surfaceLE,A,1)
   const detailLE=clip(.72+.22*hair29+.15*cloth33-.23*skin,.42,.96);
@@ -4574,8 +4731,8 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0){
    const albedo=(originalLE-specLossLE)*correctionLE;
    const diff=F?Math.max(0,sample(F.maps,F,c))*room:0;
    const tint43=A.tint43?1+(.12+.78*tint)*(sample(A.tint43,A,c)-1):1;
-   const spec=F?Math.max(0,sample(F.maps,F,c+3))*room*tint43:0;
-   const incoming=diff*boost/(1+face38*cap38*.19*lit)*(.70+.57*remove)*occlusionLE*visibilityLE;
+   const spec=F?spec14*Math.max(0,sample(F.maps,F,c+3))*room*tint43:0;
+   const incoming=key14*diff*boost/(1+face38*cap38*.19*lit)*(.70+.57*remove)*occlusionLE*visibilityLE;
    const chroma=originalLE/(peak+.00001);
    const fibre=clip(1+.23*microLE*splitMix+.32*texture31,.54,1.52);
    const beam=diff+spec/Math.max(.01,tint43)
@@ -4590,8 +4747,9 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0){
    if(layer===11){work[i+c]=encode27(bounce*weight);continue}
    const colourHold=1-person*(1-chroma)*(.08+.19*hair29)*(1-.12*smooth(1.6,5,spec));
    const neutralLobe=spec*(.09+.135*(1-roughLE)+.038*hair29)*(1+.26*grainLE)
-   const scatter=(.32+.24*(1-roughLE))*(1-tint)*(.78+.22*person)
-   const veilLE=(adjusted*colourHold*(1-scatter)+neutralLobe*scatter)*gloss67*(.5+.5*visibilityLE);
+   const scatter=(.11+.22*skin+.07*roughLE)*(1-tint)*(1-.63*hair29)
+   const response13=1+.32*hair29+.38*tint+cloth33*(.46-.66*roughLE)+.14*(1-roughLE)
+   const veilLE=response13*(adjusted*colourHold*(1-scatter)+neutralLobe*scatter)*gloss67*(.5+.5*visibilityLE);
    const budgetLE=.025+.58*peak+.14*(1-roughLE)+.07*hot
    const specGuard9=shadowGuardLE*(.24+.62*roughLE)
    const reflection67=veilLE*(1-specGuard9*(.48+.22*(1-chroma)))/(1+specGuard9*veilLE/budgetLE);
@@ -4603,13 +4761,13 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0){
   // Material-dependent highlight shoulder. Preserve source colours and
   // reinject only bounded local contrast where the lamp added energy.
   const floor=peak*(1-remove),roomLE=1-floor;
-  const knee=floor+(.42-.16*skin+hit33*(.19*skin+.14*cloth33))*roomLE*roomLE;
+  const knee=floor+(.55-.15*skin+hit33*(.15*skin+.13*cloth33))*roomLE*roomLE;
   const head=1-knee,excess=Math.max(0,max-knee);
   const compressed=max<=knee?max:knee+head*excess/(head+excess);
   const bright=smooth(.58,.98,floor);
-  const protect=1-(.83-hit33*(.34*skin+.46*cloth33))*bright;
+  const protect=1-(.68-hit33*(.25*skin+.37*cloth33))*bright;
   const target=max>floor?floor+(compressed-floor)*protect:compressed;
-  const safe=target-person*smooth(.48,.98,floor)*.46*Math.max(0,target-floor);
+  const safe=target-person*smooth(.55,.98,floor)*.30*Math.max(0,target-floor);
   const overflow=.24*spill31*hot*smooth(.86,2.85,max)*(.36+.64*smooth(.28,.85,l+.15*texture31));
   const detail=clip(microLE,-.42,.38)*(.045+.09*hair29+.065*cloth33)*(1-.72*skin)*splitMix;
   const relief=detail*smooth(.28,1.8,lit)*clip(4*(1-safe))*Math.max(0,safe-floor);
@@ -4871,7 +5029,7 @@ async function inspectV(A,index,id){
  if(index===13&&!cache.att){
   const G=inputs69.get(A),maps=A.hasPerson?A.maps:null
   const src=jobSourceLE('transport')+';onmessage=({data:{a,g,im,n}})=>{inputs69.set(a,{...g,src:a.maps});const v=new Float32Array(n);encode65(a,im,true,false,v);postMessage(v,[v.buffer])}'
-  $('msg').textContent='正在分析 '+(A.headsCPU3===3?3:6)+' 个注意力头…'
+  $('msg').textContent='正在分析 '+(A.headsCPU3||6)+' 个注意力头…'
   cache.att=poolJobLE(src,{a:{w:A.w,h:A.h,headsCPU3:A.headsCPU3,levelLE:A.levelLE,hasPerson:A.hasPerson,maps},g:{depth:G.depth,coverage:G.coverage,info:G.info,support:G.support,anatomy:G.anatomy},im:ctx(A.base40).getImageData(0,0,A.w,A.h),n:w*h})
  }
  const att=index===13?await cache.att:null
@@ -4908,7 +5066,7 @@ function refresh(){
 // Render the lighting at preview resolution and add its signed RGB change to the untouched photo.
 function* previewLight8(d,A){
  const W=d.width,H=d.height,long=Math.max(W,H);
- if(long<=320){
+ if(long<=320||(A.headsCPU3===18&&!draft25)){
   yield* render34(d.data,W,0,H,A);
   if(A.eyes38||['bloomPower','glowPower','veil31','ghost31'].some(k=>val(k)>0)){
    const c=document.createElement('canvas');c.width=W;c.height=H;ctx(c).putImageData(d,0,0);
@@ -5469,9 +5627,10 @@ async function save(all,o){
 
  const from=n?79:1;await step256('渲染导出图片',from);
  c.width=w;c.height=h;const g=ctx(c);g.imageSmoothingQuality="high";g.drawImage(b,0,0,w,h);
- const pad=2*radii(Math.max(w,h))[1],tile=document.createElement('canvas');tile.width=w;tile.height=256+2*pad;const tc=ctx(tile);
+ const pad=Math.max(16,2*radii(Math.max(w,h))[1]),tile=document.createElement('canvas');tile.width=w;tile.height=256+2*pad;const tc=ctx(tile);
  for(let y=0;y<h;y+=256){const top=Math.max(0,y-pad),rows=Math.min(h,y+256+pad)-top;
- tc.clearRect(0,0,w,tile.height);tc.imageSmoothingQuality="high";tc.drawImage(b,0,-top,w,h);const d=tc.getImageData(0,0,w,rows);await wait40(render34(d.data,w,top,h,A));g.putImageData(d,0,top,0,y-top,w,Math.min(256,h-y));show256(from+(94-from)*Math.min(h,y+256)/h);await new Promise(r=>setTimeout(r,0))}
+ tc.clearRect(0,0,w,tile.height);tc.imageSmoothingQuality="high";tc.drawImage(b,0,-top,w,h);const d=tc.getImageData(0,0,w,rows);const tex14=A.headsCPU3===18&&lamps.some(l=>l.on&&l.power)?await cpuTexture(d):null;
+ await wait40(render34(d.data,w,top,h,A,null,0,tex14));g.putImageData(d,0,top,0,y-top,w,Math.min(256,h-y));show256(from+(94-from)*Math.min(h,y+256)/h);await new Promise(r=>setTimeout(r,0))}
  await wait40(optics34(c,A));
  await step256('编码 '+o.fmt.toUpperCase(),94,100);
  const blob=await encode17(c,o);
@@ -5995,7 +6154,7 @@ SOFTWARE.
  $('precision27').onchange=refresh;
  const scaleNamesLE=['快速 · 160','标准 · 240','精细 · 320','高精 · 400','最高 · 480']
  const scaleElLE=$('scaleLE')
- $('modelV').insertAdjacentHTML('beforeend','<label for="headsCPU3">方向光照注意力</label><select id="headsCPU3" style="width:100%"><option value="6" selected>六头 · 几何与材质增强</option><option value="3">三头 · 原版</option></select>')
+ $('modelV').insertAdjacentHTML('beforeend','<label for="headsCPU3">方向光照注意力</label><select id="headsCPU3" style="width:100%"><option value="18" selected>十八头 · 多尺度微表面</option><option value="12">十二头 · 分区自适应</option><option value="6">六头 · 几何与材质增强</option><option value="3">三头 · 原版</option></select>')
  $('headsCPU3').onchange=()=>scaleElLE.onchange()
  scaleElLE.oninput=()=>{$('scaleTextLE').value=scaleNamesLE[+scaleElLE.value]}
  scaleElLE.onchange=async()=>{

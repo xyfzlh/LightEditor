@@ -1,4 +1,4 @@
-const version='le-shell-11-web'
+const version='le-shell-14-web'
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()
