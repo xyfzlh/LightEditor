@@ -1,18 +1,8 @@
-## 条件扩散曲面与混合布光
-
-默认开启“扩散曲面深度与法线辅助”。导入照片时，轻量条件扩散网络结合原图亮度、相对深度、法线和人物蒙版，按固定随机种子执行 8 步 DDIM 采样。仅生成相机可见区域的曲面，背面复用原纹理。蒙版修改后可重新生成曲面。关闭辅助输入或缺少有效几何信息时，回退到上一版曲面拟合。开关在下一次导入时生效。
-
-“Transformer 光照介入强度”默认 35%。0% 使用传统曲面入射计算，100% 使用 Transformer 方向预测。灯具距离衰减、材质反射和色调映射保持独立。调光不调用扩散采样。运行 `python build_browser.py` 生成 `dist/LightEditor-Offline.html`。
-
 # Light Editor 光照修改器
-
-**DarkEdge**　·　Browser Edition　·　[简体中文](#zh)　/　[English](#en)
 
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
 
-## DarkEdge · Web
-
-当前网页版本：**GPU-7**。渲染支持 WebGPU；浏览器或显卡不支持时会回退到 CPU。首次导入按需下载模型，原片在浏览器本地处理。旧版 ZIP 保留，不会随网页自动更新。
+当前网页版本：**GPU-7**。渲染支持 WebGPU；浏览器或显卡不支持时会回退到 CPU。首次导入按需下载模型，原片在浏览器本地处理。
 
 Current web build: **GPU-7**, with WebGPU rendering and a CPU fallback. Models are fetched as needed; originals stay in the browser. The older ZIP is unchanged.
 
