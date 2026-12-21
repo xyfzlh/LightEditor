@@ -1,14 +1,24 @@
-const name='lighteditor-diffusion-70';
-self.onfetch=e=>{
- const u=new URL(e.request.url);
- if(!u.href.startsWith(self.registration.scope)||e.request.method!=='GET')return;
- const key=u.href.split('?')[0].replace(/index\.html$/,'');
+const version='le-shell-11-web'
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ await self.clients.claim()
+ await caches.delete('lighteditor-diffusion-70')
+})()))
+self.addEventListener('fetch',e=>{
+ const req=e.request
+ if(req.mode!=='navigate'||req.method!=='GET')return
+ const path=new URL(req.url).pathname,base=new URL(self.registration.scope).pathname
+ if(path!==base&&path!==base+'index.html')return
  e.respondWith((async()=>{
- const c=await caches.open(name),old=await c.match(key);
- if(old&&key.endsWith('.bin'))return old;
- try{const r=await fetch(e.request);if(r.ok)await c.put(key,r.clone()).catch(()=>{});return r}catch(err){if(old)return old;throw err}
+  const c=await caches.open(version).catch(()=>null)
+  try{
+   const r=await fetch(req)
+   if(r.ok&&c)await c.put(self.registration.scope,r.clone()).catch(()=>{})
+   return r
+  }catch(err){
+   const hit=await c?.match(self.registration.scope)
+   if(hit)return hit
+   throw err
+  }
  })())
-};
-self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(['./','./manifest.webmanifest'])));
-
-self.addEventListener('activate',e=>e.waitUntil(caches.delete('lighteditor-mobile-1')));
+})
