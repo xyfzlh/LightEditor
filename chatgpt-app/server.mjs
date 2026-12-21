@@ -22,10 +22,6 @@ if (!PUBLIC_APP_ORIGIN || !PUBLIC_MCP_URL) {
   console.warn("Set PUBLIC_APP_ORIGIN and PUBLIC_MCP_URL before connecting this server to ChatGPT.");
 }
 
-const widgetOrigin = PUBLIC_MCP_URL
-  ? `https://mcp-endpoint-${createHash("sha256").update(PUBLIC_MCP_URL).digest("hex").slice(0, 32)}.web-sandbox.oaiusercontent.com`
-  : "";
-
 const editorUrl = PUBLIC_APP_ORIGIN ? `${PUBLIC_APP_ORIGIN}/` : "/";
 const widgetHtml = `<!doctype html>
 <html lang="en">
@@ -149,24 +145,18 @@ app.get("/", async (_req, res, next) => {
   try {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    if (widgetOrigin) {
-      res.setHeader("Content-Security-Policy", `frame-ancestors 'self' https://chatgpt.com https://chat.openai.com ${widgetOrigin}`);
-    }
     res.send(await readFile(path.join(REPO_ROOT, "index.html"), "utf8"));
   } catch (error) { next(error); }
 });
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, app: "LightEditor", version: "0.1.0" }));
 
-const httpServer = createServer(app);
-httpServer.on("request", async (req, res) => {
-  if (!req.url || new URL(req.url, "http://localhost").pathname !== "/mcp") return;
-  if (!["GET", "POST", "DELETE", "OPTIONS"].includes(req.method || "")) return;
+app.all("/mcp", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "content-type, mcp-session-id, mcp-protocol-version");
   res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
-  if (req.method === "OPTIONS") { res.writeHead(204).end(); return; }
+  if (req.method === "OPTIONS") { res.sendStatus(204); return; }
 
   const mcp = createMcpServer();
   const transport = new StreamableHTTPServerTransport({
@@ -179,10 +169,11 @@ httpServer.on("request", async (req, res) => {
     await transport.handleRequest(req, res);
   } catch (error) {
     console.error("MCP request failed:", error);
-    if (!res.headersSent) res.writeHead(500).end("MCP server error");
+    if (!res.headersSent) res.status(500).send("MCP server error");
   }
 });
 
+const httpServer = createServer(app);
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log(`LightEditor ChatGPT app listening on port ${PORT}`);
   console.log(`MCP endpoint: ${PUBLIC_MCP_URL || `http://localhost:${PORT}/mcp`}`);
