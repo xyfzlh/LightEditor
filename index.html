@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光线编辑器</title><meta name="lighteditor-build" content="GPU-7">
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>光线编辑器</title><meta name="lighteditor-build" content="GPU-7-Hardness-R7">
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#101315;color:#ecedea;font:14px/1.6 system-ui;max-width:1800px;padding:2vw}header,label,footer{display:flex;align-items:center;gap:12px;justify-content:space-between}header{margin-bottom:18px}strong{font-size:21px}small,p{color:#a7b5bc}main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}section,aside{min-width:0}aside,footer{background:#1b2024;border-radius:15px;padding:18px}#stage{position:relative;background:#090b0d;display:grid;place-items:center;height:72vh;width:100%;max-width:100%;min-height:220px;resize:both;overflow:hidden;border:1px solid #364045;border-radius:14px}canvas{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}button,select{color:inherit;font:inherit;border:1px solid #404a51;background:#262d32;border-radius:9px;padding:8px 12px;cursor:pointer}button:disabled{opacity:.45}#save,#open{background:#89c8ff;color:#201c17;font-weight:bold}input{accent-color:#89c8ff}input[type=range]{width:100%;margin:5px 0 14px}output{color:#89c8ff;font-variant-numeric:tabular-nums}footer{margin-top:10px;flex-wrap:wrap}h3{margin:12px 0}#msg{overflow-wrap:anywhere}#stage:fullscreen{width:100%!important;height:100%!important} @media(max-width:800px){main{display:block}#stage{height:44vh}aside{margin-top:12px}}
 input[type=range]{touch-action:none}</style><style>
@@ -45,7 +45,7 @@ body input[type=range]::-moz-range-thumb{width:10px!important;height:10px!import
 <div id=params></div><small id=coords></small></div><p id=emptyRig hidden>添加灯具后可单独调整位置与光束。</p></div>
 </div>
 <p id=msg>本机离线处理拖动预览区右下角调整大小</p></section>
-<div id="smart62"><div id="meterSoftLE" style="line-height:1.7;color:#efbd86"></div><details><summary>GPU-7 渲染与 CPU 并行耗时</summary><div id="computeLE" style="line-height:1.7">等待导入</div><small id="reasonLE" style="white-space:pre-line;overflow-wrap:anywhere"></small></details><b>下次导入时启用</b><label style="margin:6px 0"><span><input type=checkbox checked id=edge61> 传统 Sobel 边缘检测</span></label><label><span><input type=checkbox checked id=guide69> 语义辅助分析</span></label></div><aside><label>作用范围<select id=zone><option>全图</option><option>人物</option><option>背景</option><option>皮肤</option><option>头发</option><option>下半身</option></select></label>
+<div id="smart62"><div id="meterSoftLE" style="line-height:1.7;color:#efbd86"></div><details><summary>GPU-7 · 材质感知版 渲染与 CPU 并行耗时</summary><div id="computeLE" style="line-height:1.7">等待导入</div><small id="reasonLE" style="white-space:pre-line;overflow-wrap:anywhere"></small></details><b>下次导入时启用</b><label style="margin:6px 0"><span><input type=checkbox checked id=edge61> 传统 Sobel 边缘检测</span></label><label><span><input type=checkbox checked id=guide69> 语义辅助分析</span></label><small style="display:block;color:#b7bdc5;line-height:1.6">先识别物体和表面材质，再抑制纹理分析中的噪点。原片颗粒保留在成片中。</small></div><aside><label>作用范围<select id=zone><option>全图</option><option>人物</option><option>背景</option><option>皮肤</option><option>头发</option><option>下半身</option></select></label>
 <h3>方向光照</h3>
 
 
@@ -2754,7 +2754,7 @@ d.createComputePipelineAsync({layout:'auto',compute:{module:d.createShaderModule
   return true
  }
  function releaseTiles(){
-  queue=queue.then(()=>{for(const k of ['tileTex','texSrc','scratch','read','result','image','attX','attG','attY']){
+  queue=queue.then(()=>{for(const k of ['nativeFieldR2','nativeMaskR2','nativeCfgR2','tileTex','texSrc','scratch','read','result','image','attX','attG','attY']){
    cache.get(k)?.buffer.destroy();cache.delete(k)
   }})
  }
@@ -3170,7 +3170,7 @@ fn extract3(i:u32,j:u32)->f32{
   dst.width=dst.height=0
   return !!ok
  }
- const modules4=["@group(0) @binding(0) var<storage,read> cfg:array<f32>;\n@group(0) @binding(1) var<storage,read> scene:array<f32>;\n@group(0) @binding(2) var<storage,read> masks:array<f32>;\n@group(0) @binding(3) var<storage,read> pyr:array<f32>;\n@group(0) @binding(4) var<storage,read_write> outData:array<f32>;\nfn at(layer:u32,point:vec2f,dim:vec2u,source:u32)->f32{\n let p=clamp(point,vec2f(0),vec2f(dim)-vec2f(1));let a=vec2u(p);let b=min(a+vec2u(1),dim-vec2u(1));\n let j=vec4u(layer*dim.x*dim.y)+vec4u(a.x,b.x,a.x,b.x)+vec4u(a.y,a.y,b.y,b.y)*dim.x;\n var v:vec4f;\n if(source==0u){v=vec4f(scene[j.x],scene[j.y],scene[j.z],scene[j.w]);}\n else if(source==1u){v=vec4f(masks[j.x],masks[j.y],masks[j.z],masks[j.w]);}\n else if(source==3u){v=vec4f(aux4[j.x],aux4[j.y],aux4[j.z],aux4[j.w]);}else{v=vec4f(pyr[j.x],pyr[j.y],pyr[j.z],pyr[j.w]);}\n let f=fract(p);let lo=v.x+(v.y-v.x)*f.x;let hi=v.z+(v.w-v.z)*f.x;\n return lo+(hi-lo)*f.y;\n}\nfn shadow(p:vec3f,light:vec3f,size:f32)->f32{\n let gap=0.09-p.z;let d=light-p;\n if(gap<=0.0||d.z<=gap||cfg[10]==0.0){return 1.0;}\n let dim=vec2u(u32(cfg[6]),u32(cfg[7]));let m=max(cfg[6],cfg[7]);\n let f=clamp(gap/d.z*cfg[12],0.0,0.97);\n let uv=(vec2f(dim)-vec2f(1)+(p.xy+d.xy*f)*vec2f(m,-m))*0.5;\n let r=clamp(0.15+m*0.5*size*f*cfg[11],0.0,64.0);\n let k=u32(max(0.0,ceil(log2(r))));let t=select(2.0*r/exp2(f32(k))-1.0,r,k==0u);\n let bounds=max(-uv,uv-vec2f(dim)+vec2f(1));\n let border=1.0-smoothstep(0.0,1.0+r*2.0,max(bounds.x,bounds.y));\n let coverage=border*mix(at(k,uv,dim,2u),at(k+1u,uv,dim,2u),t);\n let dist=f*length(d.xy);\n let nearTerm=cfg[14]*exp(-dist*14.0-gap*7.0)*border*at(1u,uv,dim,2u);\n let amt=coverage*exp(-cfg[13]*dist*2.8);\n return 1.0-cfg[10]*smoothstep(0.0,0.035,gap)*smoothstep(0.0,0.07,d.z-gap)*clamp(amt+(1.0-amt)*nearTerm,0.0,1.0);\n}\nfn localVis(p:vec2f,z:f32,alpha:f32,base:u32,dim:vec2u,d:vec3f,radius:f32,soft:f32)->f32{\n let lateral=length(d.xy);let unit=cfg[8];\n let reach=min(lateral*0.94,0.30*cfg[12]);let edge=smoothstep(0.15,0.85,0.79*smoothstep(0.08,0.76,alpha));\n if(edge==0.0||lateral<0.0001||reach<unit||cfg[10]==0.0){return 1.0;}\n let dir=d.xy*vec2f(1,-1)/lateral;let slope=d.z/lateral;\n let spread=radius*cfg[11]/lateral;\n var connected=1.0;var blocked=0.0;\n let steps=select(8u,4u,cfg[20]>0.);for(var j=1u;j<=steps;j++){\n  let t=f32(j)/f32(steps);let dist=unit+(reach-unit)*t*t;\n  let q=p+dir*(dist/unit);\n  if(any(q<vec2f(0))||any(q>vec2f(dim)-vec2f(1))){break;}\n  connected=min(connected,smoothstep(0.20,0.80,at(base,q,dim,0u)));\n  if(connected<0.01){break;}\n  let gap=at(base+1u,q,dim,0u)-z-dist*slope;\n  let bias=0.003+0.34*unit+0.018*dist+0.45*max(0.0,-slope)*dist;\n  let width=0.003+spread*dist*(0.48+0.52*soft);\n  let cover=smoothstep(bias,bias+2.0*width,gap)*(0.84+0.16*(1.0-smoothstep(0.01,0.08,dist))*cfg[14]);\n  blocked=max(blocked,cover*connected/(1.0+cfg[13]*dist*3.0));\n }\n return 1.0-clamp(cfg[10]*edge*blocked*0.88,0.0,0.92);\n}\nfn maskG(t:f32,a:f32)->f32{return 2.0*t/(t+sqrt(a+(1.0-a)*t*t));}\nfn lobe(s:f32,q:f32,area:f32)->f32{return q/(q+area)*exp(-s/(q+area));}\n@group(0) @binding(7) var<storage,read_write> mask4:array<vec4f>;\n@group(0) @binding(5) var<storage,read> aux4:array<f32>;\n@group(0) @binding(6) var<storage,read> lut:array<f32>;\nfn sat(x:f32)->f32{return clamp(x,0.,1.);}\nfn sq(x:f32)->f32{return x*x;}\nfn rgb(k:u32)->vec3f{return vec3f(cfg[k],cfg[k+1u],cfg[k+2u]);}\nfn profile(d:f32,b:f32,h:u32)->f32{\n let t=sat(d)*63.999;let k=h*1040u+u32(floor(sat(b)*15.+.5))*65u+u32(t);\n return mix(lut[k],lut[k+1u],fract(t))*(1.-smoothstep(.78,1.,d));\n}\nfn learned(d:vec3f,r:f32,p:vec2f,dim:vec2u,base:u32,n:vec3f)->f32{\n var t=0.;\n if(dot(d.xy,d.xy)>0.){\n let a=fract(1.+atan2(d.y,d.x)/6.28318530718)*8.;let k=u32(a)%8u;\n t=mix(at(base+2u+k,p,dim,0u),at(base+2u+(k+1u)%8u,p,dim,0u),fract(a));}\n return mix(clamp(dot(d,n)/r,-1.,1.),clamp((d.z*(1.-.32*t*t)+length(d.xy)*t)/r,-1.,1.),cfg[21]);\n}\nfn residual(c:f32,s:f32,ab:vec2f,d:vec2f)->f32{\n var f=array<f32,7>(c,abs(c),ab.x*abs(d.x),ab.y*abs(d.y),ab.x,ab.y,s-max(0.,c));\n var v=lut[2188];\n for(var k=0u;k<12u;k++){var a=lut[2164u+k];for(var j=0u;j<7u;j++){a+=lut[2080u+j*12u+k]*f[j];}v+=lut[2176u+k]*tanh(a);}\n return clamp(v*.125,-.22,.22);\n}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let dims=vec2u(u32(cfg[0]),u32(cfg[1]));if(any(id.xy>=dims)){return;}\n let i=id.x+id.y*dims.x;let count=dims.x*dims.y;\n let uv=(vec2f(id.xy)+.5)/vec2f(dims);\n let dim=vec2u(u32(cfg[2]),u32(cfg[3]));let p=uv*vec2f(dim)-.5;\n let md=vec2u(u32(cfg[4]),u32(cfg[5]));let mp=uv*vec2f(md)-.5;\n let base=select(0u,10u,cfg[9]>0.&&at(0u,p,dim,0u)<.5);\n let alpha=at(base,p,dim,0u);let z=select(0.,at(base+1u,p,dim,0u),alpha>=.08);\n let point=vec3f((uv-.5)*vec2f(dims)*vec2f(2,-2)/cfg[17]*(1.-z/11.),z);\n let ex=vec2f(1,0);let ey=vec2f(0,1);\n var slope=vec2f(at(base+1u,p-ex,dim,0u)-at(base+1u,p+ex,dim,0u),at(base+1u,p+ey,dim,0u)-at(base+1u,p-ey,dim,0u))/(2.*cfg[8]);\n slope=select(vec2f(0),slope/max(1.,length(slope)/2.4),alpha>=.08);\n let patchN=normalize(vec3f(slope,1));\n let rawN=vec3f(at(0u,mp,md,3u),at(1u,mp,md,3u),at(2u,mp,md,3u));\n let normal=select(vec3f(slope,patchN.z),.75*rawN+.25*patchN,cfg[36]>0.);\n let N=normal/max(.000001,length(vec3f(normal.xy,max(.08,normal.z))));\n mask4[i]=vec4f(at(0u,mp,md,1u),at(1u,mp,md,1u),at(3u,mp,md,1u),at(4u,mp,md,1u));\n mask4[i+count]=vec4f(smoothstep(.08,.8,at(2u,mp,md,1u)),at(16u,mp,md,3u),0,0);\n let skin=sat(at(1u,mp,md,1u));let hair=sat(at(3u,mp,md,1u));let cloth=sat(at(2u,mp,md,1u));let other=sat(1.-skin-hair-cloth);\n let metal=sat(at(11u,mp,md,1u))*(cloth+.55*other);let satin=sat(at(15u,mp,md,1u));let patent=sat(at(3u,mp,md,3u));let rough=sat(at(9u,mp,md,1u));\n let fold=at(19u,mp,md,1u);let tex=vec2f(at(4u,mp,md,3u),at(5u,mp,md,3u));let face=cfg[18]*smoothstep(.03,.78,at(4u,mp,md,1u))*(1.-hair);\n let person=mix(1.,smoothstep(.12,.85,1.-at(0u,mp,md,1u)),cfg[33]);\n let bg=smoothstep(.14,.88,at(0u,mp,md,1u))*cfg[33];let soft42=mix(cfg[15],cfg[16],face);let strength42=mix(cfg[31],cfg[32],face);\n let k=u32(cfg[34]);let lower=cfg[35]*at(6u,mp,md,3u)*select(select(.56+.17*(1.-cloth),.72,k>=4u),.88,k==7u);\n let upper=1.-lower;let weave=upper*at(7u,mp,md,3u)+select(0.,lower*.68,k==2u||k==5u);let oil=at(8u,mp,md,3u);\n let conductor=sat(upper*metal);let coat=sat(upper*patent*(cloth+.6*other)+lower*select(select(0.,.35,k==4u),1.,k==3u));\n let silk=sat(upper*satin*cloth+lower*select(0.,1.,k==1u||k==4u));\n let classR=.51*skin-.13*oil+.32*hair+cloth*(.80-.48*satin)+.72*other+.08*weave;\n let width=clamp(.58*(upper*classR+lower*cfg[44])+.42*rough-.33*conductor-.25*coat,.12,.94);\n let diff=clamp(1.-.79*conductor-.29*coat-.17*silk-.38*hair-.08*skin,.09,1.);\n let thin=at(11u,mp,md,3u);let wide=at(12u,mp,md,3u);let hairCurve=profile(at(13u,mp,md,3u),at(14u,mp,md,3u),1u);let clothCurve=profile(at(13u,mp,md,3u),at(14u,mp,md,3u),0u);\n let tail=cfg[27]*at(15u,mp,md,3u);let hairMix=1.+(cfg[24]-1.)*hair;\n var crown=0.;\n if(cfg[37]>0.&&hair>.015){\n  var region=1.-smoothstep(.08,.28,(mp.y-cfg[41])/max(1.,cfg[42]));var rise=cfg[42]*.105;\n  if(cfg[18]>0.){region=(1.-smoothstep(.85,1.85,abs(mp.x-cfg[38])/cfg[40]))*(1.-smoothstep(cfg[39]-.62*cfg[40],cfg[39]+.18*cfg[40],mp.y));rise=cfg[40]*.94;}\n  crown=region*hair*sat(.32+.68*at(0u,mp-vec2f(0,rise),md,1u));\n }\n var diffuse=vec3f(0);var specular=vec3f(0);var energy=vec2f(0);var moment=vec4f(0);var total=0.;\n for(var j=0u;j<u32(cfg[19]);j++){\n  let l=80u+j*40u;let pos=rgb(l);let size=cfg[l+3u];let dir=rgb(l+18u);let right=rgb(l+21u);let up=rgb(l+24u);let color=rgb(l+27u);\n  let power=cfg[l+30u];let t=cfg[l+31u];let soft=cfg[l+32u];let shade=u32(cfg[l+33u]);let cal=rgb(l+34u);let dist=cfg[l+37u];let extent=vec2f(cfg[l+38u],cfg[l+39u]);\n  let d=pos-point;let ss=dot(d,d)+.00001;let r=sqrt(ss);let D=d/r;\n  let along=-dot(D,dir);let den=max(.00001,1.+along+(1.-along)*t*t);\n  let angle=(1.+along-(1.-along)*t*t)/den;let sx=2.*t/den*dot(D,right);let sy=2.*t/den*dot(D,up);\n  let ax=sat(angle);let radial=1.-ax*ax;var beam=0.;var glint=cal.y;\n  switch shade {\n   case 0u,3u:{beam=select(.18+.82*sat(.5+.5*angle),.84+.16*angle,shade==3u)*smoothstep(-1.,0.,angle+1./t)*exp(-max(0.,t-1.)*(1.-angle)*.65);if(shade==3u){glint*=.56;}}\n   case 1u:{beam=pow(ax,1.35)*exp(-1.7*sq(sq(sx))-1.2*sq(sq(sy)));glint*=.74;}\n   case 2u:{beam=(1.-smoothstep(.008,.049,radial))*(1.-.38*radial);glint*=1.28;}\n   case 4u:{beam=.08+.92*pow(ax,1.2);glint*=.81;}\n   case 5u:{beam=pow(ax,1.25)*exp(-10.*sx*sx-.38*sy*sy);glint*=.6+.95*exp(-20.*sq(learned(right,1.,p,dim,base,patchN)-sx*.5));}\n   case 6u:{beam=sq(sq(ax))*(1.-.23*exp(-25.*radial));glint*=1.13;}\n   default:{beam=ax*ax*ax*(1.-smoothstep(.16,.37,radial))*(.86+.14*pow(ax,24.));}\n  }\n  beam*=1.+(cal.z-1.)*(1.-person);if(beam==0.){continue;}\n  let top=crown*smoothstep(.27,.91,D.y);let nl=clamp(dot(D,N),-1.,1.);\n  let cos0=mix(learned(d,r,p,dim,base,patchN),nl,.64-.16*skin);\n  let hv=d+vec3f(0,0,r);let len=select(length(hv),1.,length(hv)==0.);let H=hv/len;\n  let nh=sat(learned(hv,len,p,dim,base,patchN));let front=face*smoothstep(.02,.74,D.z);\n  let c=cos0+top*max(0.,D.y-cos0)+.34*front*(D.z-cos0);\n  let facing=smoothstep(-.22,.45,D.z);let ww=.015+soft*.52*(.22+.78*soft42)*cal.x/(1.+r*.45);\n  let base43=sat(.5*(c+length(vec2f(c,ww))))*(.99-.11*soft)+(.01+.11*soft)*cal.x*facing;\n  let wrapM=sat(.17*skin+.07*hair+.09*rough-.06*metal-.04*patent);\n  let surface=sat(base43+wrapM*soft*(1.-smoothstep(-.08,.55,c))*smoothstep(-.42,.12,c)+(1.-strength42)*person*(1.-smoothstep(.06,.81,c))*(.17+.24*facing));\n  var castV=1.;\n  if(beam>.001&&bg>0.){var sum=0.;for(var a=0u;a<u32(cfg[l+5u]);a++){sum+=shadow(point,rgb(l+6u+a*3u),cfg[l+4u]);}castV=mix(1.,sum/cfg[l+5u],bg);}\n  let gate=smoothstep(-.26,.06,nl)*smoothstep(.0001,.003,beam);\n  var local=1.;if(gate>0.){local=mix(1.,localVis(p,z,alpha,base,dim,d,size,soft42),gate);}\n  let vis=castV*local;let relief=person*sat(skin+hair+cloth);var irradiance=surface;\n  if(cfg[28]>0.&&beam>.00001){irradiance=max(0.,surface+cfg[28]*smoothstep(.08,.45,r)*residual(clamp(c,-1.,1.),surface,min(vec2f(2),extent/r),D.xy));}\n  let face13=face*cfg[29];let fac=(1.+relief*.32*(surface-.52))*(1.+face13*.14*facing);\n  let shaped=skin*soft*facing*.085*(1.-smoothstep(.08,.7,c))+irradiance*fac+face13*.09*front;\n  let inc=.028*power*beam/(ss+size*size+.12);\n  let rear=smoothstep(.015,.55,-pos.z/dist);let offset=length(pos.xy)/dist;\n  let aim=dot(vec2f(at(9u,mp,md,3u),at(10u,mp,md,3u)),pos.xy)/(offset*dist+.0001);\n  let align4=cos0-D.z;let wrap=mix(1.,smoothstep(-.45,.86,aim),smoothstep(.05,.65,offset))*(.66+.46*smoothstep(-.23,.36,align4));\n  let fiber=(.28*thin+.18*wide+.54*hairCurve*pow(max(wide,0.),.35))*(1.+.4*fold);\n  let edge=.36*thin+.12*wide+.52*clothCurve*pow(max(wide,0.),.35);\n  energy+=inc*(.50+.84*rear)*vec2f(1.,1.-vis*smoothstep(-.32,.78,cos0));\n  let strong=person*smoothstep(.20,2.25,inc);\n  let skinRim=rear*wrap*(.64*wide+.21*thin+.15*(1.-nh))*skin*(.42-.25*face+strong*(.74-.43*face));\n  let fringe=rear*wrap*(.28*wide+.14*hairCurve+.16*top+.18*smoothstep(.02,.54,align4))*(.75+.35*fold);\n  let rim=inc*(skinRim+cfg[25]*hair*fringe)+inc*rear*wrap*(cfg[25]*hair*fiber*2.1+cfg[26]*(cloth*upper+lower*cfg[45])*edge*(.78+.48*satin+.26*fold+strong*(.42+.28*satin)));\n  let high=smoothstep(.48,.94,D.y);let side=smoothstep(.2,.85,abs(D.x));\n  let key=1.-cfg[27]*(.36*face*high*(1.-smoothstep(.18,.85,cos0))+.12*rear*face)+.06*cfg[27]*face*side*facing*(1.-high);\n  var strength=inc*key*hairMix*(shaped*vis+at(13u,mp,md,1u)*(1.-facing)*.65*(1.-rear)*smoothstep(-.25,.52,align4+.12));\n  let gloss=cfg[23];var shine=0.;\n  if(c>0.&&gloss>0.){\n   let sl=1.-nh*nh;let axis=dot(tex,vec2f(H.x*H.x-H.y*H.y,2.*H.x*H.y));let axisN=clamp(axis/(sl+.00001),-1.,1.);\n   if(cfg[22]>0.){\n    let rr=upper*(.45*skin+.30*hair+cloth*((.85-.56*satin)*(1.-metal-patent)+.12*metal+.15*patent)+.68*other)+lower*cfg[44];\n    let a2=sq(min(1.,length(vec2f(sq(.82*rr+.18*rough),.5*size/r))+.012));\n    let stretch=upper*(.78*hair+.68*cloth*satin)+lower*select(0.,.65,k==1u||k==4u);\n    let density=a2/(3.14159265*sq(sl*(1.+stretch*axisN)+nh*nh*a2));\n    let fres=.038+.62*metal+(.962-.62*metal)*pow(1.-sat(H.z),5.);\n    shine=gloss*.85*tanh(density*fres*maskG(sat(c),a2)/(4.*sat(c)+.0001)*1.9)*smoothstep(0.,.12,sat(c));\n   }else if(beam>.001){\n    let area=min(.24,.45*sq(size/r));\n    let fabric=metal*.95*lobe(sl,.018,area)+patent*.76*lobe(sl,.022,area)+(1.-metal-patent)*(.034*lobe(sl,.28,area)*(1.-satin)+satin*.49*lobe(sl*(1.+axisN*.77),.064,area));\n    let baseSpec=.105*skin*lobe(sl,.145,area)+(1.+.46*fold)*(hair*.31*lobe(sl*(1.+axisN*.85),.081,area)+cloth*fabric)+.018*other*lobe(sl,.19,area);\n    let loSpec=cfg[47]*lobe(max(0.,sl+cfg[48]*select(axis,H.y*H.y-H.x*H.x,k==4u)),cfg[46],area)*(1.+select(.29,.08,k==7u)*fold);\n    shine=gloss*smoothstep(0.,.26,c)*mix(baseSpec,loSpec,lower);\n   }\n   if(hair>.01&&beam>.001){\n    let area=min(.18,.23*sq(size/r));let axl=clamp(.5*(sl-axis),0.,sl);\n    let core=exp(-axl/(.011+area)-(sl-axl)/(.18+area));let broad=exp(-axl/(.055+area)-(sl-axl)/(.39+area));\n    let strand=smoothstep(0.,.24,c)*(.49*core+.24*broad)*(1.+.58*fold)/sqrt(1.+area*26.);\n    shine=mix(shine,gloss*strand,smoothstep(.03,.88,hair)*upper);\n   }\n  }\n  let body=skin*upper+select(0.,lower,k==7u);let dress=cloth*upper+select(lower,0.,k==7u);\n  let gloss33=sat(upper*(satin+.9*patent+metal)+select(0.,lower,k==1u||k==3u||k==4u));\n  let direct=smoothstep(-.06-.32*soft,.44,nl);\n  strength*=(1.+direct*(.19+.12*sat(nl)+.08*weave-.09*face))*(.12+.88*direct)*(1.-.16*weave*(1.-direct));\n  let scatter=cfg[30]*skin*inc*key*castV*(.52+.48*local)*sat((nl+.28)/1.28)*(1.-direct)*.26;\n  if(cfg[43]>0.&&inc>0.){\n   let e=inc*vis*sat(nl)*dot(color,vec3f(.213,.715,.072));let tangent=D.xy-dot(D,N)*N.xy;\n   let b=tangent-N.z*N.xy;let norm=e/(.045+dot(b,b)+.35*sq(size/r));\n   moment+=vec4f(e*tangent,norm*(b.x*b.x-b.y*b.y),norm*2.*b.x*b.y);total+=e;\n  }\n  if(strong>0.&&gloss>0.&&cos0>0.&&body+dress>.001){\n   let broad=pow(nh,12.-7.*soft);let band=pow(nh,42.-27.*soft);\n   shine+=strong*gloss*smoothstep(0.,.38,cos0)*(body*(1.-.42*face)*(.16*broad+.33*band)+dress*(.045*broad+gloss33*(.14*broad+.70*band))*(.72+.68*fold));\n  }\n  let f=strength*color*(1.+strong*(body*.10+dress*.08))*diff;\n  diffuse+=f+scatter*color*vec3f(1,.53,.32);\n  let factor=1.+tail*(.69*hair+.56*cloth+.23*skin)-cfg[27]*face*(.12+.18*high);\n  let topFiber=inc*crown*high*cfg[27]*cfg[25]*(.09+.16*sat(align4))*(.35+.65*vis);\n  let corr=select(f,max(vec3f(0),f+inc*hairMix*(surface*fac+face13*.09*front-shaped)*vis*color),cfg[28]!=0.);\n  let extra=factor*(corr*((.32-.10*hair-.08*weave)*shine*glint+.08*top)+(rim*(1.+cfg[27]*rear*(.26*wide-.24*(1.-wrap)))+topFiber)*color)+cfg[30]*inc*rear*skinRim*color*vec3f(.42,.13,.065);\n  let flux=select(0.,inc*vis*gloss*glint*hairMix,beam>.00001);\n  var spec=0.;\n   let aG=width*width*width*width+0.0016;\n let stretch=clamp(0.94*hair+0.82*silk+0.10*weave,0.0,0.94);\n let f0=clamp(0.034+0.51*conductor+0.042*coat+0.021*silk+0.026*hair,0.025,0.85);\n let polish=clamp(conductor+0.85*coat+0.55*silk+0.30*hair,0.0,1.0);\n let limit=1.45+0.75*polish;\n  if(nl>0.0&&flux!=0.0){\n   let nhG=clamp(dot(H,N),0.0,1.0);\n   if(nhG>0.0){\n    let tG=H-nhG*N;let slope=max(0.0,1.0-nhG*nhG);\n    let axisG=clamp((tex.x*(tG.x*tG.x-tG.y*tG.y)+2.0*tex.y*tG.x*tG.y)/(slope+0.00001),-1.0,1.0);\n    let sz=vec3f(extent,size)*0.5/r;\n    let axG=aG+sz.x*sz.x;let ay=aG+sz.y*sz.y;\n    let ug=dot(tG,right);\n    let vg=dot(tG,up);\n    let projected=ug*ug/axG+vg*vg/ay+max(0.0,slope-ug*ug-vg*vg)/sqrt(axG*ay);\n    let denG=nhG*nhG+projected*(1.0-stretch*axisG)/sqrt(1.0-stretch*stretch);\n    let DG=1.0/(3.14159265359*sqrt(axG*ay)*max(0.0001,denG*denG));\n    let fresnel=f0+(1.0-f0)*pow(1.0-clamp(H.z,0.0,1.0),5.0);\n    let energyG=DG*fresnel*maskG(nl,aG)*maskG(N.z,aG)/(4.0*N.z);\n    let area=min(0.34,sz.z*sz.z);\n    let fine=limit*tanh(energyG*(2.55+0.85*polish)/limit);\n    let dermis=skin*(0.046*lobe(slope,0.145,area)+0.26*oil*lobe(slope,0.021,area));\n    let alongG=slope*(1.0-0.91*axisG);\n    let threads=hair*(0.37*lobe(alongG,0.021,area)+0.11*lobe(alongG,0.098,area));\n    let satinG=silk*0.39*lobe(slope*(1.0-0.82*axisG),0.047,area);\n    let fuzz=weave*0.135*(1.0-nl)*(1.0-nl)*(0.45+0.55*nhG);\n    spec=flux*(fine*clamp(1.0-0.33*skin-0.65*weave,0.18,1.0)+smoothstep(0.0,0.24,nl)*(dermis+(threads+satinG+fuzz)*clamp(1.0+0.38*fold,0.62,1.38)));\n   }\n  }\n\n  specular+=spec*color+extra;\n }\n for(var a=0u;a<3u;a++){outData[i+a*count]=diffuse[a];outData[i+(a+3u)*count]=specular[a];}\n outData[i+6u*count]=energy.x;outData[i+7u*count]=energy.y;\n if(cfg[43]>0.){for(var a=0u;a<4u;a++){outData[i+(a+8u)*count]=moment[a];}outData[i+12u*count]=total;}\n}\n", "@group(0) @binding(0) var<storage,read> cfg:array<f32>;\n@group(0) @binding(1) var<storage,read_write> field:array<f32>;\n@group(0) @binding(2) var<storage,read_write> mask:array<vec4f>;\n@group(0) @binding(3) var<storage,read_write> buf:array<vec4f>;\n@group(0) @binding(4) var<storage,read_write> tmp:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> near4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> rect:array<atomic<u32>>;\n@group(0) @binding(7) var<uniform> mode:vec4u;\nfn bounds(k:u32)->vec4u{return vec4u(atomicLoad(&rect[k]),atomicLoad(&rect[k+1u]),atomicLoad(&rect[k+2u]),atomicLoad(&rect[k+3u]));}\nfn weight(a:vec3f,b:vec3f)->f32{let d=dot(abs(a-b),vec3f(1.6,.22,.68));return .32/(1.+16.*d*d);}\nfn rate(k:u32,a:f32,b:f32,c:f32)->f32{return select(select(c,b,k<6u),a,k<3u);}\n@compute @workgroup_size(8,8)\nfn filter4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let n=w*h;let i=id.y*w+id.x;let m=mask[i];let op=mode.x;let step4=mode.y;\n if(op==9u){\n  for(var j=0u;j<8u;j+=4u){\n   if((j==0u&&m.w>.025)||(j==4u&&m.z>.06)){\n    atomicMin(&rect[j],id.x);atomicMin(&rect[j+1u],id.y);atomicMax(&rect[j+2u],id.x);atomicMax(&rect[j+3u],id.y);\n   }\n  }\n  return;\n }\n if(op==8u){\n  let horiz=step4%2u==0u;let radius=select(1u,max(2u,u32(floor(max(cfg[0],cfg[1])/220.+.5))),step4>1u);\n  let jump=select(w,1u,horiz)*radius;let pos=select(id.y,id.x,horiz);\n  let l=select(0u,jump,pos>=radius);let r=select(0u,jump,pos+radius<select(h,w,horiz));\n  let a=weight(m.xyz,mask[i-l].xyz);let b=weight(m.xyz,mask[i+r].xyz);\n  let gain=(1.-m.x)*(1.-.68*m.z)*(.55+.41*m.y);\n  for(var k=0u;k<8u;k++){\n   let j=i+k*n;let g=gain*rate(k,.64,.14,1.);\n   if(horiz){\n    let v=field[j];buf[i+(k/4u)*n][k%4u]=v+g*(a*(field[j-l]-v)+b*(field[j+r]-v));\n   }else{\n    let t=i+(k/4u)*n;let v=buf[t][k%4u];field[j]=v+g*(a*(buf[t-l][k%4u]-v)+b*(buf[t+r][k%4u]-v));\n   }\n  }\n  return;\n }\n let skin=op<3u;let face=op==3u||op==4u;let hair=op>=5u;\n var box=vec4u(0u,0u,w-1u,h-1u);\n if(face){box=bounds(0u);}if(hair){box=bounds(4u);}\n if(any(id.xy<box.xy)||any(id.xy>box.zw)||(hair&&any(box.xy>=box.zw))){return;}\n let dim=box.zw-box.xy+1u;let span=f32(min(dim.x,dim.y));let long4=max(cfg[0],cfg[1]);\n var rad=cfg[52u+op%3u];\n var wt=smoothstep(.04,.86,m.y);var ch=0u;\n if(face){\n  let rr=min(cfg[55],min(.48*span,.16*long4));\n  rad=select(.86,.11+.31*cfg[56],op==3u)*rr;\n  wt=smoothstep(.025,.78,m.w)*clamp(1.-m.z,0.,1.);\n }\n if(hair){\n  rad=max(1.,floor(min(long4*.013,span*.045)+.5))*select(1.,.55,op==6u);\n  wt=smoothstep(.06,.85,m.z);ch=(op-5u)*3u;\n }\n let radius=max(1u,u32(floor(rad+.5)));\n let last=select(4u,2u,skin);\n if(step4==last){\n  let q=tmp[i];\n  if(skin){\n   if(wt>0.&&q.w>=.015){\n    let j=i+op*n;let v=field[j];let avg=q.x/q.w;\n    let blend=cfg[50]*wt*(1.-cfg[51]*(1.-smoothstep(.03,.68,q.w)))*(.65+.35*smoothstep(.04,.8,m.w));\n    field[j]=v+blend*(avg-v)*select(.62,.74,avg>v);\n   }\n  }else if(op==3u){near4[i]=q;}\n  else if(op==4u){\n   let nearV=near4[i];\n   if(wt>0.&&nearV.w>=.03&&q.w>=.02){\n    for(var k=0u;k<3u;k++){\n     let j=i+k*n;let v=field[j];let avg=q[k]/q.w;\n     let base=v+(.36+.54*cfg[56])*(nearV[k]/nearV.w-v);\n     let bounced=(.12+.21*cfg[29]+.5*cfg[57])*(avg-base)+.32*cfg[29]*avg;\n     let a=field[j+3u*n];field[j+3u*n]=a/(1.+cfg[58]*wt*smoothstep(.04,.52,nearV.w)*3.*a);\n     field[j]=max(0.,v+wt*smoothstep(.03,.48,nearV.w)*(base+bounced-v));\n    }\n   }\n  }else if(q.w>=.001&&wt>0.){\n   let gain=smoothstep(.04,.76,wt)*smoothstep(.01,.26,q.w)*select(.82,.44,op==6u);\n   for(var k=0u;k<min(3u,8u-ch);k++){let j=i+(ch+k)*n;field[j]+=gain*(q[k]/q.w-field[j]);}\n  }\n  return;\n }\n let horiz=step4%2u==0u;let stride=select(w,1u,horiz);\n let left=min(radius,select(id.y-box.y,id.x-box.x,horiz));let right=min(radius,select(box.w-id.y,box.z-id.x,horiz));\n var sum=vec4f(0);\n for(var a=0u;a<=left+right;a++){\n  let j=i-left*stride+a*stride;\n  if(step4==0u){\n   let u=mask[j];var f=vec4f(0,0,0,1);\n   if(skin){f.x=field[j+op*n];f*=smoothstep(.04,.86,u.y);}\n   else{\n    for(var k=0u;k<min(3u,8u-ch);k++){f[k]=field[j+(ch+k)*n];}\n    f*=select(smoothstep(.06,.85,u.z),smoothstep(.025,.78,u.w)*clamp(1.-u.z,0.,1.),face);\n   }\n   sum+=f;\n  }else if(horiz){sum+=tmp[j];}else{sum+=buf[j];}\n }\n if(horiz){buf[i]=sum/f32(left+right+1u);}else{tmp[i]=sum/f32(left+right+1u);}\n}\n@compute @workgroup_size(64)\nfn fabric4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);let n=w*h;if(id.x>=w){return;}\n for(var k=0u;k<8u;k++){let x=id.x%w;let fall=exp(-1./clamp(max(cfg[0],cfg[1])*.009,1.,20.));\n var last=0.;var prev=vec2f(0);\n for(var y=0u;y<h;y++){\n  let i=y*w+x;let g=mask[i+n].xy;let d=(g.y-prev.y)/24.;\n  let link=fall*min(1.,min(g.x,prev.x)*2.)/(1.+d*d);\n  let v=field[k*n+i];last=v+link*(last-v);\n  buf[i+(k/4u)*n][k%4u]=last;prev=g;\n }\n var link=0.;var next=0.;\n for(var y=h;y>0u;y--){\n  let i=(y-1u)*w+x;let g=mask[i+n].xy;let v=buf[i+(k/4u)*n][k%4u];\n  let d=(g.y-prev.y)/24.;link=select(fall*min(1.,min(g.x,prev.x)*2.)/(1.+d*d),0.,y==h);\n  next=v+link*(next-v);prev=g;\n  let j=i+k*n;field[j]+=rate(k,.43,.065,.76)*g.x*(next-field[j]);\n }\n}\n\n}", "@group(0) @binding(0) var<storage,read> pix:array<u32>;\n@group(0) @binding(1) var<storage,read> stationary:array<f32>;\n@group(0) @binding(2) var<storage,read> moving:array<f32>;\n@group(0) @binding(3) var<storage,read> material:array<f32>;\n@group(0) @binding(4) var<storage,read> fiber:array<f32>;\n@group(0) @binding(5) var<storage,read> bounceMap:array<f32>;\n@group(0) @binding(6) var<storage,read_write> outputRGB:array<u32>;\n@group(0) @binding(7) var<storage,read> cfg:array<f32>;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\nfn strand(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(fiber[j.x],fiber[j.y],fiber[j.z],fiber[j.w]),uv.frac);}\nfn light(uv:UV,k:u32)->f32{if(cfg[455]==0.){return 0.;}\n let j=uv.idx+vec4u(k*uv.count);var v=vec4f(stationary[j.x],stationary[j.y],stationary[j.z],stationary[j.w]);\n if(cfg[8]>0.0){v+=vec4f(moving[j.x],moving[j.y],moving[j.z],moving[j.w]);}\n return blend4(v,uv.frac);\n}\nfn bounceAt(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(bounceMap[j.x],bounceMap[j.y],bounceMap[j.z],bounceMap[j.w]),uv.frac);}\nfn depth4(uv:UV,k:u32)->f32{\n let j=uv.idx+vec4u(464u+k*uv.count);return blend4(vec4f(cfg[j.x],cfg[j.y],cfg[j.z],cfg[j.w]),uv.frac);\n}\nfn side4(pos:vec2f)->f32{\n let d=vec2f(cfg[44],-cfg[45]);let side=dot(pos-.5,vec2f(cfg[44],cfg[45]));\n if(cfg[47]==0.){return side;}\n let dim=vec2f(cfg[456],cfg[457]);let uv=coords(pos,dim);\n let k=select(0u,10u,cfg[459]>0.&&depth4(uv,0u)<.5);\n let ex=vec2f(1./dim.x,0);let ey=vec2f(0,1./dim.y);\n var slope=vec2f(depth4(coords(pos-ex,dim),k+1u)-depth4(coords(pos+ex,dim),k+1u),depth4(coords(pos+ey,dim),k+1u)-depth4(coords(pos-ey,dim),k+1u))/(2.*cfg[458]);\n slope=select(vec2f(0),slope/max(1.,length(slope)/2.4),depth4(uv,k)>=.08);\n let a=fract(1.+atan2(d.y,d.x)/6.28318530718)*8.;let j=u32(a)%8u;\n let v=mix(depth4(uv,k+2u+j),depth4(uv,k+2u+(j+1u)%8u),fract(a));\n return .12*side+.88*mix(dot(d,slope)/length(vec3f(slope,1)),clamp(v,-1.,1.),cfg[46]);\n}\nfn sat1(x:f32)->f32{return clamp(x,0.0,1.0);}\nfn srgb(x:f32)->f32{return 255.0*select(1.055*pow(max(0.0,x),1.0/2.4)-0.055,12.92*x,x<=0.0031308);}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);if(id.x>=w||id.y>=u32(cfg[3])){return;}\n let i=id.y*w+id.x;let destIndex=id.y*u32(cfg[42])+id.x;let y=id.y+u32(cfg[2]);let raw=pix[i];\n let pos=(vec2f(f32(id.x),f32(y))+vec2f(0.5))/vec2f(cfg[0],cfg[1]);\n let A=coords(pos,vec2f(cfg[4],cfg[5]));let F=coords(pos,vec2f(cfg[6],cfg[7]));\n let B=coords(pos,vec2f(cfg[9],cfg[10]));\n let zone=u32(cfg[11]);let person=1.0-mat(A,0u);let skin=sat1(mat(A,1u));let cloth33=cfg[455]*sat1(mat(A,2u));\n let hair29=cfg[455]*smoothstep(0.08,0.88,mat(A,3u));let face38=cfg[455]*smoothstep(0.03,0.86,mat(A,4u))*(1.0-hair29);\n var weight=cfg[12]+(1.0-cfg[12])*person;\n if(zone==1u){weight=person;}else if(zone==2u){weight=1.0-person;}else if(zone==5u){weight=mat(A,20u);}else if(zone>=3u){weight=mat(A,select(1u,3u,zone==4u))*person/max(0.001,person);}\n weight=sat1(weight);if(weight==0.0){outputRGB[destIndex]=raw;return;}\n let remove=cfg[13];let splitMix=cfg[14];let contrast31=cfg[15];let fire31=cfg[16];let spill31=cfg[17];let cap38=cfg[18];let fill38=cfg[19];\n let invLE=mat(A,5u);let specLE=mat(A,6u);let broadLE=mat(A,7u);let learned=mat(A,8u);let roughLE=mat(A,9u);let grainLE=mat(A,10u);\n let tint=sat1(mat(A,11u))*(1.0-skin)*(1.0-hair29);let room=sat1(mat(A,12u));\n let src=vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u);\n let l=dot(vec3f(src),vec3f(0.2126,0.7152,0.0722))/255.0;\n let peak=cfg[48u+max(src.x,max(src.y,src.z))];\n let evShift=.15*tanh(side4(pos)*cfg[43]/.15)+cfg[20]*0.32+cfg[21]*0.45*(1.0-l)*(1.0-l)+cfg[22]*0.45*l*l+cfg[23]*mat(A,13u);\n let exposure=exp2(evShift*4.0);\n let energy=max(0.0,light(F,6u))*room;\n let lighting=vec3f(light(F,0u),light(F,1u),light(F,2u));\n let lit=room*dot(lighting,vec3f(0.213,0.715,0.072));\n let shade=room*light(F,7u)/(0.65+energy);\n let density42=mix(cfg[24],cfg[25],face38);let lift42=mix(cfg[26],cfg[27],face38);\n let cut37=((1.0-0.78*fill38*face38)*contrast31*density42-lift42*1.55*(1.0-smoothstep(0.15,0.85,l)))*shade*(0.88-0.22*skin)*person*(0.62+0.38*smoothstep(0.025,0.29,l));\n let loss=cut37*clamp(1.08-0.23*skin-0.13*roughLE+0.11*cloth33,0.72,1.18)*(1.0-0.42*person*smoothstep(0.20,0.79,peak)*(1.0-remove));\n let fill=select(0.12+0.30/(1.0+(max(loss,0.58)-0.58)/0.30),1.0-loss,loss<0.58);\n let q=lit/(1.0+lit);\n let gain=clamp(cfg[32]+cfg[33]*peak+cfg[34]*sqrt(peak)+(cfg[35]+cfg[36]*peak)*q+cfg[37]*skin+cfg[38]*hair29,0.0,0.42);\n let keyEV=clamp(mat(A,14u),-0.45,0.35)*cfg[28]*person;\n let keyResponse=exp2(keyEV*select(1.0,1.0-peak,keyEV>0.0));\n let rear=sat1(cfg[29]);let texture31=select(0.0,clamp(mat(A,19u),-1.0,1.0),hair29>0.0);\n var key14=1.0;var spec14=1.0;\n if(cfg[30]>0.0&&room>0.0&&hair29+cloth33>0.025){\n  let e=light(F,12u);\n  if(e>0.00001){\n   var T=A;\n   if(cfg[39]>0.0){T=UV(vec4u(i+u32(cfg[40])),vec2f(0),u32(cfg[39]));}\n   let inv=1.0/(e+0.008);\n   let align14=clamp((strand(T,0u)*light(F,10u)+strand(T,1u)*light(F,11u))*inv,-1.0,1.0);\n   let slope14=(strand(T,3u)*light(F,8u)+strand(T,4u)*light(F,9u))*inv/127.0;\n   let hair14=hair29*strand(T,5u)/127.0;let weave14=cloth33*strand(T,6u)/127.0;\n   let silk14=cloth33*sat1(mat(A,15u));let fiber14=sat1(hair14+0.82*silk14+0.34*weave14);\n   let mask14=sat1(hair29+cloth33)*(1.0-skin)*sat1(splitMix);\n   let cavity14=strand(T,7u)/127.0;let crest14=strand(T,8u)/127.0;\n   key14+=mask14*clamp(slope14*(0.74+0.61*weave14+0.24*hair14)-0.21*cavity14,-0.29,0.34);\n   spec14+=mask14*clamp(align14*(0.88*fiber14-0.12*weave14)+slope14*(1.1+0.74*fiber14)+crest14*(0.44+0.61*fiber14)-0.46*cavity14,-0.72,1.32);\n  }\n }\nlet preserve67=person*(1.0-remove);let boost=(0.84+contrast31*(0.32+0.19*lit/(1.0+lit)))/sqrt(1.0+lit*(0.255+0.265*skin));\nlet diffuse67=(1.0-preserve67*(.72-1.26*gain))*keyResponse;\nlet darkLE=person*(1.0-smoothstep(0.12,0.62,l))*(0.72+0.28*rear);\nlet shadowGuardLE=darkLE*(1.0-.48*tint)*(1.0-.42*smoothstep(.025,.15,specLE));\nlet gloss67=1.0-person*(.18+.13*skin-.10*hair29-.12*tint)*(1.0-.45*remove);\nlet shadow67=1.0-.14*preserve67*smoothstep(.02,.57,shade)*(1.0-smoothstep(.12,.82,lit));\nlet detailLE=clamp(0.72+0.22*hair29+0.15*cloth33-0.23*skin,0.42,0.96);let anchor=learned*learned;\nlet broad=invLE+(broadLE-invLE)*detailLE;\nlet microLE=clamp((broadLE-invLE)/max(.10,invLE),-.6,.65);\nlet confidence=clamp(.18+.22*remove+.10*skin+.10*abs(microLE),.16,.56);\nlet guided=anchor+confidence*clamp(broad-anchor,-.55*anchor,.75*anchor);\nlet preserve=clamp((.13+.64*smoothstep(.008,.14,abs(grainLE)))*(1.0-.58*skin),0.0,.8);\nlet correctionLE=1.0+splitMix*(guided+preserve*clamp(broad-guided,-.65,.65)-1.0);\nlet occlusionLE=1.0+min(0.0,microLE)*(.08+.09*cloth33)*splitMix;\nlet visibilityLE=1.0-clamp(shade,0.0,1.0)*(.13+.18*person)*(1.0-.60*smoothstep(.18,1.2,lit));\nlet hit33=smoothstep(.28,.94,person)*(1.0-hair29)*smoothstep(.16,1.9,energy);\nlet hot=hair29*fire31*smoothstep(.32,2.9,energy+.48*lit);\nvar mx=0.0;var minBeam=1e30;var maxBeam=0.0;var rgb=vec3f(0);\nfor(var c=0u;c<3u;c++){\nlet originalLE=cfg[48u+src[c]];\nlet specLossLE=min(originalLE*.64,specLE)*(.30+.56*remove)*splitMix;\nlet albedo=(originalLE-specLossLE)*correctionLE;\nlet diff=max(0.0,lighting[c])*room;\nlet tint43=1.0+(0.12+0.78*tint)*(mat(A,16u+c)-1.0);\nlet spec=spec14*max(0.0,light(F,c+3u))*room*tint43;\nlet incoming=key14*diff*boost/(1.0+face38*cap38*.19*lit)*(.70+.57*remove)*occlusionLE*visibilityLE;\nlet chroma=originalLE/(peak+.00001);\nlet fibre=clamp(1.0+.23*microLE*splitMix+.32*texture31,.54,1.52);\nlet beam=diff+spec/max(.01,tint43);\nminBeam=min(minBeam,beam);maxBeam=max(maxBeam,beam);\nlet dielectric=spec*(.23-.073*skin+.09*(1.0-roughLE))*cfg[31];\nlet reflection=dielectric*(1.0-tint)+spec*tint*(.06+.64*sat1(albedo));\nlet sheen=hit33*spec*(.128*skin+.105*cloth33)*(1.0+.13*microLE*splitMix);\nlet strandTerm=hair29*(1.0-.55*smoothstep(.38,.97,peak))*.38*log(1.0+4.3*reflection)*fibre;\nlet edge=hot*(1.0+.45*texture31)*(.15*spec+.034*diff)*(.64+.68*smoothstep(.1,.8,l))*(.32+.68*chroma);\nlet adjusted=sheen+(1.0-hair29)*reflection+strandTerm+edge;\nvar bounce=0.0;if(cfg[41]>0.0){bounce=bounceAt(B,c)*room*(0.085+0.72*originalLE);}\nlet colourHold=1.0-person*(1.0-chroma)*(.08+.19*hair29)*(1.0-.12*smoothstep(1.6,5.0,spec));\nlet neutralLobe=spec*(.09+.135*(1.0-roughLE)+.038*hair29)*(1.0+.26*grainLE);\nlet scatter=(.11+.22*skin+.07*roughLE)*(1.0-tint)*(1.0-.63*hair29);\nlet response13=1.0+.32*hair29+.38*tint+cloth33*(.46-.66*roughLE)+.14*(1.0-roughLE);\nlet veilLE=response13*(adjusted*colourHold*(1.0-scatter)+neutralLobe*scatter)*gloss67*(.5+.5*visibilityLE);\nlet budgetLE=.025+.58*peak+.14*(1.0-roughLE)+.07*hot;\nlet specGuard9=shadowGuardLE*(.24+.62*roughLE);\nlet reflection67=veilLE*(1.0-specGuard9*(.48+.22*(1.0-chroma)))/(1.0+specGuard9*veilLE/budgetLE);\nlet diffuseBase=originalLE*correctionLE*(1.0-remove)+albedo*remove;\nrgb[c]=bounce*(1.0-.55*person)*(1.0-.76*shadowGuardLE)+exposure*(shadow67*fill*(1.0-remove)*originalLE+diffuseBase*incoming*diffuse67/(1.0+.22*darkLE*lit)+albedo*remove*max(0.0,evShift)*2.0+reflection67);\nmx=max(mx,rgb[c]);}\nlet floor0=peak*(1.0-remove);let roomLE=1.0-floor0;\nlet knee=floor0+(0.55-0.15*skin+hit33*(0.19*skin+0.14*cloth33))*roomLE*roomLE;\nlet head=1.0-knee;let excess=max(0.0,mx-knee);\nlet compressed=select(mx,knee+head*excess/max(1e-12,head+excess),mx>knee);\nlet bright=smoothstep(0.58,0.98,floor0);let protect=1.0-(0.68-hit33*(0.25*skin+0.37*cloth33))*bright;\nlet goal=select(compressed,floor0+(compressed-floor0)*protect,mx>floor0);\nlet safe=goal-person*smoothstep(.55,.98,floor0)*.30*max(0.0,goal-floor0);\nlet overflow=.24*spill31*hot*smoothstep(.86,2.85,mx)*(.36+.64*smoothstep(.28,.85,l+.15*texture31));\nlet detail=clamp(microLE,-.42,.38)*(.045+.09*hair29+.065*cloth33)*(1.0-.72*skin)*splitMix;\nlet relief=detail*smoothstep(.28,1.8,lit)*sat1(4.0*(1.0-safe))*max(0.0,safe-floor0);\nlet lightGate=smoothstep(.015,.70,maxBeam)*smoothstep(.005,.35,max(0.0,mx-floor0));\nlet white=smoothstep(.52,.96,minBeam/(maxBeam+.000001))*(1.0-tint);\nlet compressedLE=smoothstep(.24,1.9,mx);\nlet amount=lightGate*(.22+.52*compressedLE)*(.66+.30*cloth33+.025*hair29-.53*skin);\nlet restore=clamp(grainLE*amount,-.16,.13);\nlet headroomLE=max(0.0,1.0-safe);\nlet targetLE=safe+relief+clamp(restore*safe,-.16*safe,.76*headroomLE)+overflow*min(.74,max(0.0,mx-goal));\nlet balance=targetLE/select(mx,1.0,mx==0.0);\nif(white*lightGate>0.0&&mx>0.0){\nlet lo=min(rgb.x,min(rgb.y,rgb.z));let saturation=1.0-lo/mx;\nlet srcSat=1.0-cfg[48u+min(src.x,min(src.y,src.z))]/max(0.00001,peak);\nlet cap=srcSat*(1.0-(1.0-0.85*darkLE)*compressedLE*(0.065+0.045*skin+0.018*hair29));\nlet gray=dot(rgb,vec3f(0.2126,0.7152,0.0722));\nlet t=white*lightGate*sat1((saturation-cap)/max(0.00001,saturation-cap+cap*gray/mx));\nrgb+= (vec3f(gray)-rgb)*t;\n}\nlet hash=((id.x+1u)*0x9e3779b1u)^((y+1u)*0x85ebca77u);\nlet d=f32(hash^(hash>>16u))/4294967296.0;\nvar word=raw&0xff000000u;\nfor(var c=0u;c<3u;c++){\n let before=f32(src[c]);let value=before+weight*(srgb(rgb[c]*balance)-before);\n let quant=select(before,clamp(floor(value+d),0.0,255.0),abs(value-before)>0.0001);\n word|=u32(quant)<<(8u*c);\n}\noutputRGB[destIndex]=word;\n}\n", "@group(0) @binding(0) var<storage,read> pix:array<u32>;\n@group(0) @binding(1) var<storage,read> stationary:array<f32>;\n@group(0) @binding(2) var<storage,read> moving:array<f32>;\n@group(0) @binding(3) var<storage,read> material:array<f32>;\n@group(0) @binding(7) var<storage,read> cfg:array<f32>;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\nfn light(uv:UV,k:u32)->f32{\n let j=uv.idx+vec4u(k*uv.count);var v=vec4f(stationary[j.x],stationary[j.y],stationary[j.z],stationary[j.w]);\n if(cfg[8]>0.0){v+=vec4f(moving[j.x],moving[j.y],moving[j.z],moving[j.w]);}\n return blend4(v,uv.frac);\n}\n@group(0) @binding(4) var<storage,read_write> lit:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> temp4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> outB:array<f32>;\n@compute @workgroup_size(8,8)\nfn emit4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;let pos=(vec2f(id.xy)+.5)/vec2f(cfg[0],cfg[1]);\n let A=coords(pos,vec2f(cfg[4],cfg[5]));let F=coords(pos,vec2f(cfg[6],cfg[7]));\n let raw=pix[i];let v=vec3f(cfg[48u+(raw&255u)],cfg[48u+((raw>>8u)&255u)],cfg[48u+((raw>>16u)&255u)]);\n let lum=dot(v,vec3f(.213,.715,.072));let peak=.62*lum+.38*max(max(v.r,v.g),v.b);\n let spec=light(F,3u)+light(F,4u)+light(F,5u);\n let hi=clamp(peak*(.35+.65*smoothstep(.19,.94,peak))+min(.42,mat(A,21u)*2.+spec*.05)*sqrt(lum),0.,1.);\n let e=select(smoothstep(cfg[304],1.,hi),select(0.,1.,hi>=1.),cfg[304]>=1.)*cfg[305];\n lit[i]=vec4f(e*mix(vec3f(lum),v,cfg[306]),mat(A,0u));\n}\nfn blur4(id:vec3u,axis:bool,last:bool){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;let r=select(u32(cfg[307]),1u,last);\n let pos=select(id.x,id.y,axis);let first=min(r,pos);let end=min(r,select(w,h,axis)-1u-pos);\n let delta=select(1u,w,axis);var col=vec3f(0);\n for(var k=0u;k<=first+end;k++){\n  let j=i-first*delta+k*delta;if(axis!=last){col+=temp4[j].xyz;}else{col+=lit[j].xyz;}\n }\n col/=f32(first+end+1u);\n if(last&&axis){outB[i]=col.x;outB[i+w*h]=col.y;outB[i+2u*w*h]=col.z;}\n else if(axis!=last){lit[i]=vec4f(col,temp4[i].w);}else{temp4[i]=vec4f(col,lit[i].w);}\n}\n@compute @workgroup_size(8,8) fn bx(@builtin(global_invocation_id) id:vec3u){blur4(id,false,false);}\n@compute @workgroup_size(8,8) fn by(@builtin(global_invocation_id) id:vec3u){blur4(id,true,false);}\n@compute @workgroup_size(8,8) fn fx(@builtin(global_invocation_id) id:vec3u){blur4(id,false,true);}\n@compute @workgroup_size(8,8) fn fy(@builtin(global_invocation_id) id:vec3u){blur4(id,true,true);}\n@compute @workgroup_size(8,8)\nfn spread4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;var den=0.;var sum=vec3f(0);\n for(var a=0u;a<u32(cfg[309]);a++){\n  let t=310u+a*3u;let p=vec2i(id.xy)+vec2i(i32(cfg[t]),i32(cfg[t+1u]));\n  if(any(p<vec2i(0))||any(p>=vec2i(i32(w),i32(h)))){continue;}\n  let j=u32(p.y)*w+u32(p.x);let mid=(vec2u(p)+id.xy)/2u;\n  let dz=lit[j].w-lit[i].w;let block=max(0.,lit[mid.y*w+mid.x].w-max(lit[i].w,lit[j].w)-.04);\n  den+=cfg[t+2u];sum+=lit[j].xyz*(cfg[t+2u]/(1.+cfg[308]*(48.*dz*dz+160.*block*block)));\n }\n temp4[i]=vec4f(sum/max(.01,den),0.);\n}", "@group(0) @binding(0) var pix:texture_2d<f32>;\n@group(0) @binding(1) var<storage,read> material:array<f32>;\n@group(0) @binding(2) var<storage,read> cfg:array<f32>;\n@group(0) @binding(3) var<storage,read_write> a:array<vec4f>;\n@group(0) @binding(4) var<storage,read_write> b:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> light4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> glass4:array<vec4f>;\n@group(0) @binding(7) var result:texture_storage_2d<rgba8unorm,write>;\n@group(0) @binding(8) var<uniform> mode:vec4u;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\n\nfn gate4(pos:vec2f)->f32{\n let uv=coords(pos,vec2f(cfg[2],cfg[3]));let z=u32(cfg[4]);\n if(z==5u){return mat(uv,20u);}\n if(z>2u){return mat(uv,select(1u,3u,z==4u));}\n let bg=mat(uv,0u);let p=smoothstep(.13,.86,1.-bg);\n if(z==1u){return p;}if(z==2u){return bg;}return mix(cfg[5],1.,p);\n}\nfn sample4(uv:UV,glass:bool)->vec3f{\n let j=uv.idx;let f=uv.frac;\n if(glass){return mix(mix(glass4[j.x].xyz,glass4[j.y].xyz,f.x),mix(glass4[j.z].xyz,glass4[j.w].xyz,f.x),f.y);}\n return mix(mix(light4[j.x].xyz,light4[j.y].xyz,f.x),mix(light4[j.z].xyz,light4[j.w].xyz,f.x),f.y);\n}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let dim=vec2u(u32(cfg[0]),u32(cfg[1]));let step4=mode.x;\n if(step4==16u){\n  if(id.x>=mode.y||id.y>=mode.z){return;}\n  let i=id.y*mode.y+id.x;let raw=pack4x8unorm(textureLoad(pix,vec2i(id.xy),0));\n  let pos=(vec2f(vec2u(id.x,id.y+mode.w))+vec2f(.5))/vec2f(cfg[6],cfg[7]);\n  let m=gate4(pos);let uv=coords(pos,vec2f(dim));let add=sample4(uv,false);let glass=sample4(uv,true);\n  var px=vec3f(vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u));\n  if((raw>>24u)>0u){\n   for(var k=0u;k<3u;k++){\n    let mid=dot(px,vec3f(.213,.715,.072))/255.;\n    let glow=m*(1.-exp(-add[k]))*(.24+.76*smoothstep(.02,.62,mid));\n    px[k]=clamp(round(px[k]+(255.-px[k])*(glow+(1.-glow)*select(m,1.,cfg[4]==0.)*(1.-exp(-glass[k])))),0.,255.);\n   }\n  }\n  textureStore(result,vec2i(id.xy),vec4f(px,f32(raw>>24u))/255.);return;\n }\n if(any(id.xy>=dim)){return;}\n let i=id.y*dim.x+id.x;let pos=(vec2f(id.xy)+vec2f(.5))/vec2f(dim);\n if(step4==15u){\n  let uv=coords(pos,vec2f(cfg[2],cfg[3]));let shield=1.-.96*cfg[8]*smoothstep(.04,.74,mat(uv,4u));\n  var v=vec3f(0);\n  for(var j=0u;j<u32(cfg[9]);j++){\n   let idx=32u+j*10u;let delta=vec2f(id.xy)-vec2f(cfg[idx],cfg[idx+1u]);let d2=dot(delta,delta);\n   let tint=vec3f(cfg[idx+2u],cfg[idx+3u],cfg[idx+4u]);\n   if(cfg[idx+5u]>0.){\n    v+=tint*(cfg[idx+6u]*shield*exp(-d2/cfg[idx+5u])+.38/pow(1.+d2/cfg[idx+7u],cfg[idx+8u]));\n   }else{\n    let r=cfg[idx+6u];let d=sqrt(d2)/r;let soft=cfg[idx+7u];\n    if(d<=2.){v+=tint*shield*(1.-smoothstep(1.-soft,1.+soft,d))*(.34+.45*smoothstep(.36,.96,d)+.21*exp(-(d-.82)*(d-.82)/.007));}\n   }\n  }\n  glass4[i]=vec4f(v,0);light4[i]=vec4f(0);return;\n }\n let k=10u+mode.y*8u;\n if(step4==0u){\n  let raw=pack4x8unorm(textureLoad(pix,vec2i(id.xy),0));let src=vec3f(vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u))/255.;\n  let l=dot(src,vec3f(.213,.715,.072));let t=cfg[k+1u];let knee=cfg[k+2u];\n  let excess=clamp((l-t+knee)/max(.000001,1.-t+knee),0.,1.);\n  let gate=smoothstep(t-knee,t+max(knee,.000001),l)*(.22+.78*excess)*gate4(pos)*f32(raw>>24u)/255.;\n  let rgba=vec4f(src,l);let lin=select(rgba/12.92,pow((rgba+.055)/1.055,vec4f(2.4)),rgba>.04045);\n  a[i]=vec4f(gate*max(vec3f(0),mix(vec3f(lin.w),lin.xyz,cfg[k+3u])),0);return;\n }\n let horizontal=step4%2u==1u;let r=u32(cfg[k+6u])*select(1u,2u,step4>6u);\n let x=select(id.y,id.x,horizontal);let left=min(x,r);let right=min(r,select(dim.y,dim.x,horizontal)-x-1u);\n var sum=vec4f(0);\n for(var j=0u;j<=left+right;j++){\n  let idx=i+(j-left)*select(dim.x,1u,horizontal);\n  if(horizontal){sum+=a[idx];}else{sum+=b[idx];}\n }\n let avg=sum/f32(1u+left+right);\n if(horizontal){b[i]=avg;}else{a[i]=avg;}\n if(step4==6u||step4==12u){\n  light4[i]+=avg*cfg[k]*(vec4f(1)+vec4f(.65,0,-.65,0)*cfg[k+4u])*select(1.-cfg[k+5u],cfg[k+5u],step4==12u);\n }\n}\n"]
+ const modules4=["@group(0) @binding(0) var<storage,read> cfg:array<f32>;\n@group(0) @binding(1) var<storage,read> scene:array<f32>;\n@group(0) @binding(2) var<storage,read> masks:array<f32>;\n@group(0) @binding(3) var<storage,read> pyr:array<f32>;\n@group(0) @binding(4) var<storage,read_write> outData:array<f32>;\nfn at(layer:u32,point:vec2f,dim:vec2u,source:u32)->f32{\n let p=clamp(point,vec2f(0),vec2f(dim)-vec2f(1));let a=vec2u(p);let b=min(a+vec2u(1),dim-vec2u(1));\n let j=vec4u(layer*dim.x*dim.y)+vec4u(a.x,b.x,a.x,b.x)+vec4u(a.y,a.y,b.y,b.y)*dim.x;\n var v:vec4f;\n if(source==0u){v=vec4f(scene[j.x],scene[j.y],scene[j.z],scene[j.w]);}\n else if(source==1u){v=vec4f(masks[j.x],masks[j.y],masks[j.z],masks[j.w]);}\n else if(source==3u){v=vec4f(aux4[j.x],aux4[j.y],aux4[j.z],aux4[j.w]);}else{v=vec4f(pyr[j.x],pyr[j.y],pyr[j.z],pyr[j.w]);}\n let f=fract(p);let lo=v.x+(v.y-v.x)*f.x;let hi=v.z+(v.w-v.z)*f.x;\n return lo+(hi-lo)*f.y;\n}\nfn shadow(p:vec3f,light:vec3f,size:f32)->f32{\n let gap=0.09-p.z;let d=light-p;\n if(gap<=0.0||d.z<=gap||cfg[10]==0.0){return 1.0;}\n let dim=vec2u(u32(cfg[6]),u32(cfg[7]));let m=max(cfg[6],cfg[7]);\n let f=clamp(gap/d.z*cfg[12],0.0,0.97);\n let uv=(vec2f(dim)-vec2f(1)+(p.xy+d.xy*f)*vec2f(m,-m))*0.5;\n let r=clamp(0.15+m*0.5*size*f*cfg[11],0.0,64.0);\n let k=u32(max(0.0,ceil(log2(r))));let t=select(2.0*r/exp2(f32(k))-1.0,r,k==0u);\n let bounds=max(-uv,uv-vec2f(dim)+vec2f(1));\n let border=1.0-smoothstep(0.0,1.0+r*2.0,max(bounds.x,bounds.y));\n let coverage=border*mix(at(k,uv,dim,2u),at(k+1u,uv,dim,2u),t);\n let dist=f*length(d.xy);\n let nearTerm=cfg[14]*exp(-dist*14.0-gap*7.0)*border*at(1u,uv,dim,2u);\n let amt=coverage*exp(-cfg[13]*dist*2.8);\n return 1.0-cfg[10]*smoothstep(0.0,0.035,gap)*smoothstep(0.0,0.07,d.z-gap)*clamp(amt+(1.0-amt)*nearTerm,0.0,1.0);\n}\nfn localVis(p:vec2f,z:f32,alpha:f32,base:u32,dim:vec2u,d:vec3f,radius:f32,soft:f32)->f32{\n let lateral=length(d.xy);let unit=cfg[8];\n let reach=min(lateral*0.94,0.30*cfg[12]);let edge=smoothstep(0.15,0.85,0.79*smoothstep(0.08,0.76,alpha));\n if(edge==0.0||lateral<0.0001||reach<unit||cfg[10]==0.0){return 1.0;}\n let dir=d.xy*vec2f(1,-1)/lateral;let slope=d.z/lateral;\n let spread=radius*cfg[11]/lateral;\n var connected=1.0;var blocked=0.0;\n let steps=select(8u,4u,cfg[20]>0.);for(var j=1u;j<=steps;j++){\n  let t=f32(j)/f32(steps);let dist=unit+(reach-unit)*t*t;\n  let q=p+dir*(dist/unit);\n  if(any(q<vec2f(0))||any(q>vec2f(dim)-vec2f(1))){break;}\n  connected=min(connected,smoothstep(0.20,0.80,at(base,q,dim,0u)));\n  if(connected<0.01){break;}\n  let gap=at(base+1u,q,dim,0u)-z-dist*slope;\n  let bias=0.003+0.34*unit+0.018*dist+0.45*max(0.0,-slope)*dist;\n  let width=0.003+spread*dist*(0.48+0.52*soft);\n  let cover=smoothstep(bias,bias+2.0*width,gap)*(0.84+0.16*(1.0-smoothstep(0.01,0.08,dist))*cfg[14]);\n  blocked=max(blocked,cover*connected/(1.0+cfg[13]*dist*3.0));\n }\n return 1.0-clamp(cfg[10]*edge*blocked*0.88,0.0,0.92);\n}\nfn maskG(t:f32,a:f32)->f32{return 2.0*t/(t+sqrt(a+(1.0-a)*t*t));}\nfn lobe(s:f32,q:f32,area:f32)->f32{return q/(q+area)*exp(-s/(q+area));}\n@group(0) @binding(7) var<storage,read_write> mask4:array<vec4f>;\n@group(0) @binding(5) var<storage,read> aux4:array<f32>;\n@group(0) @binding(6) var<storage,read> lut:array<f32>;\nfn sat(x:f32)->f32{return clamp(x,0.,1.);}\nfn sq(x:f32)->f32{return x*x;}\nfn rgb(k:u32)->vec3f{return vec3f(cfg[k],cfg[k+1u],cfg[k+2u]);}\nfn profile(d:f32,b:f32,h:u32)->f32{\n let t=sat(d)*63.999;let k=h*1040u+u32(floor(sat(b)*15.+.5))*65u+u32(t);\n return mix(lut[k],lut[k+1u],fract(t))*(1.-smoothstep(.78,1.,d));\n}\nfn learned(d:vec3f,r:f32,p:vec2f,dim:vec2u,base:u32,n:vec3f)->f32{\n var t=0.;\n if(dot(d.xy,d.xy)>0.){\n let a=fract(1.+atan2(d.y,d.x)/6.28318530718)*8.;let k=u32(a)%8u;\n t=mix(at(base+2u+k,p,dim,0u),at(base+2u+(k+1u)%8u,p,dim,0u),fract(a));}\n return mix(clamp(dot(d,n)/r,-1.,1.),clamp((d.z*(1.-.32*t*t)+length(d.xy)*t)/r,-1.,1.),cfg[21]);\n}\nfn residual(c:f32,s:f32,ab:vec2f,d:vec2f)->f32{\n var f=array<f32,7>(c,abs(c),ab.x*abs(d.x),ab.y*abs(d.y),ab.x,ab.y,s-max(0.,c));\n var v=lut[2188];\n for(var k=0u;k<12u;k++){var a=lut[2164u+k];for(var j=0u;j<7u;j++){a+=lut[2080u+j*12u+k]*f[j];}v+=lut[2176u+k]*tanh(a);}\n return clamp(v*.125,-.22,.22);\n}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let dims=vec2u(u32(cfg[0]),u32(cfg[1]));if(any(id.xy>=dims)){return;}\n let i=id.x+id.y*dims.x;let count=dims.x*dims.y;\n let frameDims=vec2f(cfg[0],max(cfg[1],cfg[77]));let uv=(vec2f(id.xy)+vec2f(0.,cfg[76])+.5)/frameDims;\n let dim=vec2u(u32(cfg[2]),u32(cfg[3]));let p=uv*vec2f(dim)-.5;\n let md=vec2u(u32(cfg[4]),u32(cfg[5]));let mp=uv*vec2f(md)-.5;\n let base=select(0u,10u,cfg[9]>0.&&at(0u,p,dim,0u)<.5);\n let alpha=at(base,p,dim,0u);let z=select(0.,at(base+1u,p,dim,0u),alpha>=.08);\n let point=vec3f((uv-.5)*frameDims*vec2f(2,-2)/cfg[17]*(1.-z/11.),z);\n let ex=vec2f(1,0);let ey=vec2f(0,1);\n var slope=vec2f(at(base+1u,p-ex,dim,0u)-at(base+1u,p+ex,dim,0u),at(base+1u,p+ey,dim,0u)-at(base+1u,p-ey,dim,0u))/(2.*cfg[8]);\n slope=select(vec2f(0),slope/max(1.,length(slope)/2.4),alpha>=.08);\n let patchN=normalize(vec3f(slope,1));\n let rawN=vec3f(at(0u,mp,md,3u),at(1u,mp,md,3u),at(2u,mp,md,3u));\n let normal=select(vec3f(slope,patchN.z),.75*rawN+.25*patchN,cfg[36]>0.);\n let N=normal/max(.000001,length(vec3f(normal.xy,max(.08,normal.z))));\n mask4[i]=vec4f(at(0u,mp,md,1u),at(1u,mp,md,1u),at(3u,mp,md,1u),at(4u,mp,md,1u));\n mask4[i+count]=vec4f(smoothstep(.08,.8,at(2u,mp,md,1u)),at(16u,mp,md,3u),0,0);\n let skin=sat(at(1u,mp,md,1u));let hair=sat(at(3u,mp,md,1u));let cloth=sat(at(2u,mp,md,1u));let other=sat(1.-skin-hair-cloth);\n let metal=sat(at(11u,mp,md,1u))*(cloth+.55*other);let satin=sat(at(15u,mp,md,1u));let patent=sat(at(3u,mp,md,3u));let rough=sat(at(9u,mp,md,1u));\n let fold=at(19u,mp,md,1u);let tex=vec2f(at(4u,mp,md,3u),at(5u,mp,md,3u));let face=cfg[18]*smoothstep(.03,.78,at(4u,mp,md,1u))*(1.-hair);\n let person=mix(1.,smoothstep(.12,.85,1.-at(0u,mp,md,1u)),cfg[33]);\n let bg=smoothstep(.14,.88,at(0u,mp,md,1u))*cfg[33];let soft42=mix(cfg[15],cfg[16],face);let strength42=mix(cfg[31],cfg[32],face);\n let k=u32(cfg[34]);let lower=cfg[35]*at(6u,mp,md,3u)*select(select(.56+.17*(1.-cloth),.72,k>=4u),.88,k==7u);\n let upper=1.-lower;let weave=upper*at(7u,mp,md,3u)+select(0.,lower*.68,k==2u||k==5u);let oil=at(8u,mp,md,3u);\n let conductor=sat(upper*metal);let coat=sat(upper*patent*(cloth+.6*other)+lower*select(select(0.,.35,k==4u),1.,k==3u));\n let silk=sat(upper*satin*cloth+lower*select(0.,1.,k==1u||k==4u));\n let classR=.51*skin-.13*oil+.32*hair+cloth*(.80-.48*satin)+.72*other+.08*weave;\n let width=clamp(.58*(upper*classR+lower*cfg[44])+.42*rough-.33*conductor-.25*coat,.12,.94);\n let diff=clamp(1.-.79*conductor-.29*coat-.17*silk-.38*hair-.08*skin,.09,1.);\n let thin=at(11u,mp,md,3u);let wide=at(12u,mp,md,3u);let hairCurve=profile(at(13u,mp,md,3u),at(14u,mp,md,3u),1u);let clothCurve=profile(at(13u,mp,md,3u),at(14u,mp,md,3u),0u);\n let tail=cfg[27]*at(15u,mp,md,3u);let hairMix=1.+(cfg[24]-1.)*hair;\n var crown=0.;\n if(cfg[37]>0.&&hair>.015){\n  var region=1.-smoothstep(.08,.28,(mp.y-cfg[41])/max(1.,cfg[42]));var rise=cfg[42]*.105;\n  if(cfg[18]>0.){region=(1.-smoothstep(.85,1.85,abs(mp.x-cfg[38])/cfg[40]))*(1.-smoothstep(cfg[39]-.62*cfg[40],cfg[39]+.18*cfg[40],mp.y));rise=cfg[40]*.94;}\n  crown=region*hair*sat(.32+.68*at(0u,mp-vec2f(0,rise),md,1u));\n }\n var diffuse=vec3f(0);var specular=vec3f(0);var energy=vec2f(0);var hardSumR4=vec2f(0);var momentsR2=vec4f(0);var massR2=0.;var moment=vec4f(0);var total=0.;\n for(var j=0u;j<u32(cfg[19]);j++){\n  let l=80u+j*40u;let pos=rgb(l);let size=cfg[l+3u];let dir=rgb(l+18u);let right=rgb(l+21u);let up=rgb(l+24u);let color=rgb(l+27u);\n  let power=cfg[l+30u];let t=cfg[l+31u];let soft=cfg[l+32u];let shade=u32(cfg[l+33u]);let cal=rgb(l+34u);let dist=cfg[l+37u];let extent=vec2f(cfg[l+38u],cfg[l+39u]);\n  let d=pos-point;let ss=dot(d,d)+.00001;let r=sqrt(ss);let D=d/r;\n  let along=-dot(D,dir);let den=max(.00001,1.+along+(1.-along)*t*t);\n  let angle=(1.+along-(1.-along)*t*t)/den;let sx=2.*t/den*dot(D,right);let sy=2.*t/den*dot(D,up);\n  let ax=sat(angle);let radial=1.-ax*ax;var beam=0.;var glint=cal.y;\n  switch shade {\n   case 0u,3u:{beam=select(.18+.82*sat(.5+.5*angle),.84+.16*angle,shade==3u)*smoothstep(-1.,0.,angle+1./t)*exp(-max(0.,t-1.)*(1.-angle)*.65);if(shade==3u){glint*=.56;}}\n   case 1u:{beam=pow(ax,1.35)*exp(-1.7*sq(sq(sx))-1.2*sq(sq(sy)));glint*=.74;}\n   case 2u:{beam=(1.-smoothstep(.008,.049,radial))*(1.-.38*radial);glint*=1.28;}\n   case 4u:{beam=.08+.92*pow(ax,1.2);glint*=.81;}\n   case 5u:{beam=pow(ax,1.25)*exp(-10.*sx*sx-.38*sy*sy);glint*=.6+.95*exp(-20.*sq(learned(right,1.,p,dim,base,patchN)-sx*.5));}\n   case 6u:{beam=sq(sq(ax))*(1.-.23*exp(-25.*radial));glint*=1.13;}\n   default:{beam=ax*ax*ax*(1.-smoothstep(.16,.37,radial))*(.86+.14*pow(ax,24.));}\n  }\n  beam*=1.+(cal.z-1.)*(1.-person);if(beam==0.){continue;}\n  let top=crown*smoothstep(.27,.91,D.y)*(1.-.74*smoothstep(.015,.55,-pos.z/dist)*(1.-sat(.54*thin+.46*wide)));let nl=clamp(dot(D,N),-1.,1.);\n  let cos0=mix(learned(d,r,p,dim,base,patchN),nl,.64-.16*skin);\n  let hv=d+vec3f(0,0,r);let len=select(length(hv),1.,length(hv)==0.);let H=hv/len;\n  let nh=sat(learned(hv,len,p,dim,base,patchN));let front=face*smoothstep(.02,.74,D.z);\n  let c=cos0+top*max(0.,D.y-cos0)+.34*front*(D.z-cos0);\n  let facing=smoothstep(-.22,.45,D.z);let ww=.015+soft*.52*(.22+.78*soft42)*cal.x/(1.+r*.45);\n  let base43=sat(.5*(c+length(vec2f(c,ww))))*(.99-.11*soft)+(.01+.11*soft)*cal.x*facing;\n  let wrapM=sat(.17*skin+.07*hair+.09*rough-.06*metal-.04*patent);\n  let surface=sat(base43+wrapM*soft*(1.-smoothstep(-.08,.55,c))*smoothstep(-.42,.12,c)+(1.-strength42)*person*(1.-smoothstep(.06,.81,c))*(.17+.24*facing));\n  var castV=1.;\n  if(beam>.001&&bg>0.){var sum=0.;for(var a=0u;a<u32(cfg[l+5u]);a++){sum+=shadow(point,rgb(l+6u+a*3u),cfg[l+4u]);}castV=mix(1.,sum/cfg[l+5u],bg);}\n  let gate=smoothstep(-.26,.06,nl)*smoothstep(.0001,.003,beam);\n  var local=1.;if(gate>0.){local=mix(1.,localVis(p,z,alpha,base,dim,d,size,soft42),gate);}\n  let vis=castV*local;let relief=person*sat(skin+hair+cloth);var irradiance=surface;\n  if(cfg[28]>0.&&beam>.00001){irradiance=max(0.,surface+cfg[28]*smoothstep(.08,.45,r)*residual(clamp(c,-1.,1.),surface,min(vec2f(2),extent/r),D.xy));}\n  let face13=face*cfg[29];let fac=(1.+relief*.32*(surface-.52))*(1.+face13*.14*facing);\n  let shaped=skin*soft*facing*.085*(1.-smoothstep(.08,.7,c))+irradiance*fac+face13*.09*front;\n  let inc=.028*power*beam/(ss+size*size+.12);\n  let rear=smoothstep(.015,.55,-pos.z/dist);let offset=length(pos.xy)/dist;\n  let aim=dot(vec2f(at(9u,mp,md,3u),at(10u,mp,md,3u)),pos.xy)/(offset*dist+.0001);\n  let align4=cos0-D.z;let wrap=mix(1.,smoothstep(-.45,.86,aim),smoothstep(.05,.65,offset))*(.66+.46*smoothstep(-.23,.36,align4));\n  \n  let edge=.36*thin+.12*wide+.52*clothCurve*pow(max(wide,0.),.35);\n  let weightR4=inc*(.12+.88*vis)*dot(color,vec3f(.213,.715,.072));\n  hardSumR4+=weightR4*vec2f(1.,sat(1.-(soft-.012)/.84));\n  energy+=inc*(.50+.84*rear)*vec2f(1.,1.-vis*smoothstep(-.32,.78,cos0));\n  let strong=person*smoothstep(.20,2.25,inc);\n  let outlineBL=sat(.54*thin+.46*wide);\n  let depthBL=max(0.,at(13u,mp,md,3u));\n  let shellBL=outlineBL*(.28+.72*exp(-3.8*depthBL));\n  let passBL=(.18+.82*sat(vis))*(.24+.76*shellBL);\n  let guardBL=rear*sat(hair)*(1.-.52*shellBL);\n  let reflectedBL=(1.-.62*guardBL)/(1.+.24*guardBL*inc);\n  let hairFluxBL=inc*rear*wrap*cfg[25]*hair*passBL*(.64*thin+.31*wide+.24*hairCurve*outlineBL+.12*top*outlineBL)*clamp(1.+.25*fold,.74,1.24);\n  let hairRimBL=hairFluxBL/(1.+hairFluxBL/(.48+1.45*shellBL));\n  let skinRim=rear*wrap*(.64*wide+.21*thin+.15*(1.-nh))*skin*(.42-.25*face+strong*(.74-.43*face))*(.35+.65*sat(vis))*(.48+.52*outlineBL)/(1.+.26*inc);\n  let clothBL=inc*rear*wrap*cfg[26]*(cloth*upper+lower*cfg[45])*edge*(.78+.48*satin+.26*fold+strong*(.42+.28*satin));\n  let rim=inc*skinRim+hairRimBL+clothBL*(.42+.58*sat(vis))/(1.+.25*clothBL);\n  let high=smoothstep(.48,.94,D.y);let side=smoothstep(.2,.85,abs(D.x));\n  let key=1.-cfg[27]*(.36*face*high*(1.-smoothstep(.18,.85,cos0))+.12*rear*face)+.06*cfg[27]*face*side*facing*(1.-high);\n  var strength=inc*key*hairMix*(shaped*vis+at(13u,mp,md,1u)*(1.-facing)*.65*(1.-rear)*smoothstep(-.25,.52,align4+.12));\n  let gloss=cfg[23];var shine=0.;\n  if(c>0.&&gloss>0.){\n   let sl=1.-nh*nh;let axis=dot(tex,vec2f(H.x*H.x-H.y*H.y,2.*H.x*H.y));let axisN=clamp(axis/(sl+.00001),-1.,1.);\n   if(cfg[22]>0.){\n    let rr=upper*(.45*skin+.30*hair+cloth*((.85-.56*satin)*(1.-metal-patent)+.12*metal+.15*patent)+.68*other)+lower*cfg[44];\n    let a2=sq(min(1.,length(vec2f(sq(.82*rr+.18*rough),.5*size/r))+.012));\n    let stretch=upper*(.78*hair+.68*cloth*satin)+lower*select(0.,.65,k==1u||k==4u);\n    let density=a2/(3.14159265*sq(sl*(1.+stretch*axisN)+nh*nh*a2));\n    let fres=.038+.62*metal+(.962-.62*metal)*pow(1.-sat(H.z),5.);\n    shine=gloss*.85*tanh(density*fres*maskG(sat(c),a2)/(4.*sat(c)+.0001)*1.9)*smoothstep(0.,.12,sat(c));\n   }else if(beam>.001){\n    let area=min(.24,.45*sq(size/r));\n    let fabric=metal*.95*lobe(sl,.018,area)+patent*.76*lobe(sl,.022,area)+(1.-metal-patent)*(.034*lobe(sl,.28,area)*(1.-satin)+satin*.49*lobe(sl*(1.+axisN*.77),.064,area));\n    let baseSpec=.105*skin*lobe(sl,.145,area)+(1.+.46*fold)*(hair*.31*lobe(sl*(1.+axisN*.85),.081,area)+cloth*fabric)+.018*other*lobe(sl,.19,area);\n    let loSpec=cfg[47]*lobe(max(0.,sl+cfg[48]*select(axis,H.y*H.y-H.x*H.x,k==4u)),cfg[46],area)*(1.+select(.29,.08,k==7u)*fold);\n    shine=gloss*smoothstep(0.,.26,c)*mix(baseSpec,loSpec,lower);\n   }\n   if(hair>.01&&beam>.001){\n    let area=min(.18,.23*sq(size/r));let axl=clamp(.5*(sl-axis),0.,sl);\n    let core=exp(-axl/(.011+area)-(sl-axl)/(.18+area));let broad=exp(-axl/(.055+area)-(sl-axl)/(.39+area));\n    let strand=smoothstep(0.,.24,c)*(.49*core+.24*broad)*(1.+.58*fold)/sqrt(1.+area*26.);\n    shine=mix(shine,gloss*strand,smoothstep(.03,.88,hair)*upper);\n   }\n  }\n  let body=skin*upper+select(0.,lower,k==7u);let dress=cloth*upper+select(lower,0.,k==7u);\n  let gloss33=sat(upper*(satin+.9*patent+metal)+select(0.,lower,k==1u||k==3u||k==4u));\n  let direct=smoothstep(-.06-.32*soft,.44,nl);\n  strength*=(1.+direct*(.19+.12*sat(nl)+.08*weave-.09*face))*(.12+.88*direct)*(1.-.16*weave*(1.-direct));\n  let scatter=cfg[30]*skin*inc*key*castV*(.52+.48*local)*sat((nl+.28)/1.28)*(1.-direct)*.26;\n  if(cfg[78]>0. && inc>0.){\n   let lightR=inc*(.28+.72*vis)*dot(color,vec3f(.213,.715,.072));\n   let spreadR=size/r;let energyR=lightR/(1.+.8*spreadR);\n   let axisGainR=energyR/(.055+dot(D.xy,D.xy)+.48*spreadR*spreadR);\n   momentsR2+=vec4f(energyR*D.xy,axisGainR*(D.x*D.x-D.y*D.y),axisGainR*2.*D.x*D.y);\n   massR2+=lightR;\n  }\n  if(cfg[43]>0.&&inc>0.){\n   let e=inc*vis*sat(nl)*dot(color,vec3f(.213,.715,.072));let tangent=D.xy-dot(D,N)*N.xy;\n   let b=tangent-N.z*N.xy;let norm=e/(.045+dot(b,b)+.35*sq(size/r));\n   moment+=vec4f(e*tangent,norm*(b.x*b.x-b.y*b.y),norm*2.*b.x*b.y);total+=e;\n  }\n  if(strong>0.&&gloss>0.&&cos0>0.&&body+dress>.001){\n   let broad=pow(nh,12.-7.*soft);let band=pow(nh,42.-27.*soft);\n   shine+=strong*gloss*smoothstep(0.,.38,cos0)*(body*(1.-.42*face)*(.16*broad+.33*band)+dress*(.045*broad+gloss33*(.14*broad+.70*band))*(.72+.68*fold));\n  }\n  let f=strength*color*(1.+strong*(body*.10+dress*.08))*diff*(1.-.48*guardBL);\n  diffuse+=f+scatter*color*vec3f(1,.53,.32);\n  let factor=1.+tail*(.69*hair+.56*cloth+.23*skin)-cfg[27]*face*(.12+.18*high);\n  let topFiber=inc*crown*high*cfg[27]*cfg[25]*(.09+.16*sat(align4))*(.35+.65*vis)*(1.-rear+rear*shellBL*.38)/(1.+.55*rear*inc);\n  let corr=select(f,max(vec3f(0),f+inc*hairMix*(surface*fac+face13*.09*front-shaped)*vis*color),cfg[28]!=0.);\n  let extra=(1.+(factor-1.)*(1.-.78*guardBL))*(reflectedBL*corr*((.32-.10*hair-.08*weave)*shine*glint+.08*top)+(rim*(1.+cfg[27]*rear*(.26*wide-.24*(1.-wrap)))+topFiber)*color)+cfg[30]*inc*rear*skinRim*color*vec3f(.42,.13,.065);\n  let flux=select(0.,inc*vis*gloss*glint*hairMix*reflectedBL,beam>.00001);\n  var spec=0.;\n   let aG=width*width*width*width+0.0016;\n let stretch=clamp(0.94*hair+0.82*silk+0.10*weave,0.0,0.94);\n let f0=clamp(0.034+0.51*conductor+0.042*coat+0.021*silk+0.026*hair,0.025,0.85);\n let polish=clamp(conductor+0.85*coat+0.55*silk+0.30*hair,0.0,1.0);\n let limit=1.45+0.75*polish;\n  if(nl>0.0&&flux!=0.0){\n   let nhG=clamp(dot(H,N),0.0,1.0);\n   if(nhG>0.0){\n    let tG=H-nhG*N;let slope=max(0.0,1.0-nhG*nhG);\n    let axisG=clamp((tex.x*(tG.x*tG.x-tG.y*tG.y)+2.0*tex.y*tG.x*tG.y)/(slope+0.00001),-1.0,1.0);\n    let sz=vec3f(extent,size)*0.5/r;\n    let axG=aG+sz.x*sz.x;let ay=aG+sz.y*sz.y;\n    let ug=dot(tG,right);\n    let vg=dot(tG,up);\n    let projected=ug*ug/axG+vg*vg/ay+max(0.0,slope-ug*ug-vg*vg)/sqrt(axG*ay);\n    let denG=nhG*nhG+projected*(1.0-stretch*axisG)/sqrt(1.0-stretch*stretch);\n    let DG=1.0/(3.14159265359*sqrt(axG*ay)*max(0.0001,denG*denG));\n    let fresnel=f0+(1.0-f0)*pow(1.0-clamp(H.z,0.0,1.0),5.0);\n    let energyG=DG*fresnel*maskG(nl,aG)*maskG(N.z,aG)/(4.0*N.z);\n    let area=min(0.34,sz.z*sz.z);\n    let fine=limit*tanh(energyG*(2.55+0.85*polish)/limit);\n    let dermis=skin*(0.046*lobe(slope,0.145,area)+0.26*oil*lobe(slope,0.021,area));\n    let alongG=slope*(1.0-0.91*axisG);\n    let threads=hair*(0.37*lobe(alongG,0.021,area)+0.11*lobe(alongG,0.098,area));\n    let satinG=silk*0.39*lobe(slope*(1.0-0.82*axisG),0.047,area);\n    let fuzz=weave*0.135*(1.0-nl)*(1.0-nl)*(0.45+0.55*nhG);\n    spec=flux*(fine*clamp(1.0-0.33*skin-0.65*weave,0.18,1.0)+smoothstep(0.0,0.24,nl)*(dermis+(threads+satinG+fuzz)*clamp(1.0+0.38*fold,0.62,1.38)));\n   }\n  }\n\n  specular+=spec*color+extra;\n }\n for(var a=0u;a<3u;a++){outData[i+a*count]=diffuse[a];outData[i+(a+3u)*count]=specular[a];}\n let baseR4=i+u32(cfg[79])*count;\n outData[baseR4]=hardSumR4.x;outData[baseR4+count]=hardSumR4.y;\n outData[i+6u*count]=energy.x;outData[i+7u*count]=energy.y;\n if(cfg[78]>0.){for(var dR=0u;dR<4u;dR++){outData[i+(13u+dR)*count]=momentsR2[dR];}outData[i+17u*count]=massR2;}\n if(cfg[43]>0.){for(var a=0u;a<4u;a++){outData[i+(a+8u)*count]=moment[a];}outData[i+12u*count]=total;}\n}\n", "@group(0) @binding(0) var<storage,read> cfg:array<f32>;\n@group(0) @binding(1) var<storage,read_write> field:array<f32>;\n@group(0) @binding(2) var<storage,read_write> mask:array<vec4f>;\n@group(0) @binding(3) var<storage,read_write> buf:array<vec4f>;\n@group(0) @binding(4) var<storage,read_write> tmp:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> near4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> rect:array<atomic<u32>>;\n@group(0) @binding(7) var<uniform> mode:vec4u;\nfn bounds(k:u32)->vec4u{return vec4u(atomicLoad(&rect[k]),atomicLoad(&rect[k+1u]),atomicLoad(&rect[k+2u]),atomicLoad(&rect[k+3u]));}\nfn weight(a:vec3f,b:vec3f)->f32{let d=dot(abs(a-b),vec3f(1.6,.22,.68));return .32/(1.+16.*d*d);}\nfn rate(k:u32,a:f32,b:f32,c:f32)->f32{return select(select(c,b,k<6u),a,k<3u);}\n@compute @workgroup_size(8,8)\nfn filter4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let n=w*h;let i=id.y*w+id.x;let m=mask[i];let op=mode.x;let step4=mode.y;\n if(op==9u){\n  for(var j=0u;j<8u;j+=4u){\n   if((j==0u&&m.w>.025)||(j==4u&&m.z>.06)){\n    atomicMin(&rect[j],id.x);atomicMin(&rect[j+1u],id.y);atomicMax(&rect[j+2u],id.x);atomicMax(&rect[j+3u],id.y);\n   }\n  }\n  return;\n }\n if(op==8u){\n  let horiz=step4%2u==0u;let radius=select(1u,max(2u,u32(floor(max(cfg[0],cfg[1])/220.+.5))),step4>1u);\n  let jump=select(w,1u,horiz)*radius;let pos=select(id.y,id.x,horiz);\n  let l=select(0u,jump,pos>=radius);let r=select(0u,jump,pos+radius<select(h,w,horiz));\n  let a=weight(m.xyz,mask[i-l].xyz);let b=weight(m.xyz,mask[i+r].xyz);\n  let gain=(1.-m.x)*(1.-.68*m.z)*(.55+.41*m.y);\n  for(var k=0u;k<8u;k++){\n   let j=i+k*n;let g=gain*rate(k,.64,.14,1.);\n   if(horiz){\n    let v=field[j];buf[i+(k/4u)*n][k%4u]=v+g*(a*(field[j-l]-v)+b*(field[j+r]-v));\n   }else{\n    let t=i+(k/4u)*n;let v=buf[t][k%4u];field[j]=v+g*(a*(buf[t-l][k%4u]-v)+b*(buf[t+r][k%4u]-v));\n   }\n  }\n  return;\n }\n let skin=op<3u;let face=op==3u||op==4u;let hair=op>=5u;\n var box=vec4u(0u,0u,w-1u,h-1u);\n if(face){box=bounds(0u);}if(hair){box=bounds(4u);}\n if(any(id.xy<box.xy)||any(id.xy>box.zw)||(hair&&any(box.xy>=box.zw))){return;}\n let dim=box.zw-box.xy+1u;let span=f32(min(dim.x,dim.y));let long4=max(cfg[0],cfg[1]);\n var rad=cfg[52u+op%3u];\n var wt=smoothstep(.04,.86,m.y);var ch=0u;\n if(face){\n  let rr=min(cfg[55],min(.48*span,.16*long4));\n  rad=select(.86,.11+.31*cfg[56],op==3u)*rr;\n  wt=smoothstep(.025,.78,m.w)*clamp(1.-m.z,0.,1.);\n }\n if(hair){\n  rad=max(1.,floor(min(long4*.013,span*.045)+.5))*select(1.,.55,op==6u);\n  wt=smoothstep(.06,.85,m.z);ch=(op-5u)*3u;\n }\n let radius=max(1u,u32(floor(rad+.5)));\n let last=select(4u,2u,skin);\n if(step4==last){\n  let q=tmp[i];\n  if(skin){\n   if(wt>0.&&q.w>=.015){\n    let j=i+op*n;let v=field[j];let avg=q.x/q.w;\n    let blend=cfg[50]*wt*(1.-cfg[51]*(1.-smoothstep(.03,.68,q.w)))*(.65+.35*smoothstep(.04,.8,m.w));\n    field[j]=v+blend*(avg-v)*select(.62,.74,avg>v);\n   }\n  }else if(op==3u){near4[i]=q;}\n  else if(op==4u){\n   let nearV=near4[i];\n   if(wt>0.&&nearV.w>=.03&&q.w>=.02){\n    for(var k=0u;k<3u;k++){\n     let j=i+k*n;let v=field[j];let avg=q[k]/q.w;\n     let base=v+(.36+.54*cfg[56])*(nearV[k]/nearV.w-v);\n     let bounced=(.12+.21*cfg[29]+.5*cfg[57])*(avg-base)+.32*cfg[29]*avg;\n     let a=field[j+3u*n];field[j+3u*n]=a/(1.+cfg[58]*wt*smoothstep(.04,.52,nearV.w)*3.*a);\n     field[j]=max(0.,v+wt*smoothstep(.03,.48,nearV.w)*(base+bounced-v));\n    }\n   }\n  }else if(q.w>=.001&&wt>0.){\n   let gain=smoothstep(.04,.76,wt)*smoothstep(.01,.26,q.w)*select(.82,.44,op==6u);\n   for(var k=0u;k<min(3u,8u-ch);k++){let j=i+(ch+k)*n;field[j]+=gain*(q[k]/q.w-field[j]);}\n  }\n  return;\n }\n let horiz=step4%2u==0u;let stride=select(w,1u,horiz);\n let left=min(radius,select(id.y-box.y,id.x-box.x,horiz));let right=min(radius,select(box.w-id.y,box.z-id.x,horiz));\n var sum=vec4f(0);\n for(var a=0u;a<=left+right;a++){\n  let j=i-left*stride+a*stride;\n  if(step4==0u){\n   let u=mask[j];var f=vec4f(0,0,0,1);\n   if(skin){f.x=field[j+op*n];f*=smoothstep(.04,.86,u.y);}\n   else{\n    for(var k=0u;k<min(3u,8u-ch);k++){f[k]=field[j+(ch+k)*n];}\n    f*=select(smoothstep(.06,.85,u.z),smoothstep(.025,.78,u.w)*clamp(1.-u.z,0.,1.),face);\n   }\n   sum+=f;\n  }else if(horiz){sum+=tmp[j];}else{sum+=buf[j];}\n }\n if(horiz){buf[i]=sum/f32(left+right+1u);}else{tmp[i]=sum/f32(left+right+1u);}\n}\nfn sharpR4(i:u32,n:u32)->f32{\n let j=i+u32(cfg[79])*n;let weight=field[j];\n return max(0.0,2.0*select(.5,clamp(field[j+n]/max(weight,1e-8),0.,1.),weight>1e-8)-1.0);\n}\n@compute @workgroup_size(64)\nfn fabric4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);let n=w*h;if(id.x>=w){return;}\n for(var k=0u;k<8u;k++){let x=id.x%w;let baseR4=max(cfg[0],cfg[1])*.009;\n var last=0.;var prev=vec2f(0);\n for(var y=0u;y<h;y++){\n  let i=y*w+x;let g=mask[i+n].xy;let d=(g.y-prev.y)/24.;\n  let fall=exp(-1./clamp(baseR4*(1.-.52*sharpR4(i,n)),1.,20.));\n  let link=fall*min(1.,min(g.x,prev.x)*2.)/(1.+d*d);\n  let v=field[k*n+i];last=v+link*(last-v);\n  buf[i+(k/4u)*n][k%4u]=last;prev=g;\n }\n var link=0.;var next=0.;\n for(var y=h;y>0u;y--){\n  let i=(y-1u)*w+x;let g=mask[i+n].xy;let v=buf[i+(k/4u)*n][k%4u];\n  let gainR4=sharpR4(i,n);let fall=exp(-1./clamp(baseR4*(1.-.52*gainR4),1.,20.));\n  let d=(g.y-prev.y)/24.;link=select(fall*min(1.,min(g.x,prev.x)*2.)/(1.+d*d),0.,y==h);\n  next=v+link*(next-v);prev=g;\n  let j=i+k*n;field[j]+=min(1.,rate(k,.43,.065,.76)*(1.-.62*gainR4)*g.x)*(next-field[j]);\n }\n}\n\n}", "@group(0) @binding(0) var<storage,read> pix:array<u32>;\n@group(0) @binding(1) var<storage,read> stationary:array<f32>;\n@group(0) @binding(2) var<storage,read> moving:array<f32>;\n@group(0) @binding(3) var<storage,read> material:array<f32>;\n@group(0) @binding(4) var<storage,read> fiber:array<f32>;\n@group(0) @binding(5) var<storage,read> bounceMap:array<f32>;\n@group(0) @binding(6) var<storage,read_write> outputRGB:array<u32>;\n@group(0) @binding(7) var<storage,read> cfg:array<f32>;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\nfn strand(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(fiber[j.x],fiber[j.y],fiber[j.z],fiber[j.w]),uv.frac);}\nvar<private> nativePixelR2:u32;\nfn light(uv:UV,k:u32)->f32{if(cfg[455]==0.){return 0.;}\n let j=uv.idx+vec4u(k*uv.count);var v=vec4f(stationary[j.x],stationary[j.y],stationary[j.z],stationary[j.w]);\n if(cfg[454]>0.){\n  let directR2=moving[nativePixelR2+k*u32(cfg[0])*u32(cfg[3])];\n  if(k>=6u){return directR2;}\n  return mix(directR2,blend4(v,uv.frac),select(.08,.24,k<3u));\n }\n if(cfg[8]>0.0){v+=vec4f(moving[j.x],moving[j.y],moving[j.z],moving[j.w]);}\n return blend4(v,uv.frac);\n}\nfn bounceAt(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(bounceMap[j.x],bounceMap[j.y],bounceMap[j.z],bounceMap[j.w]),uv.frac);}\nfn depth4(uv:UV,k:u32)->f32{\n let j=uv.idx+vec4u(464u+k*uv.count);return blend4(vec4f(cfg[j.x],cfg[j.y],cfg[j.z],cfg[j.w]),uv.frac);\n}\nfn side4(pos:vec2f)->f32{\n let d=vec2f(cfg[44],-cfg[45]);let side=dot(pos-.5,vec2f(cfg[44],cfg[45]));\n if(cfg[47]==0.){return side;}\n let dim=vec2f(cfg[456],cfg[457]);let uv=coords(pos,dim);\n let k=select(0u,10u,cfg[459]>0.&&depth4(uv,0u)<.5);\n let ex=vec2f(1./dim.x,0);let ey=vec2f(0,1./dim.y);\n var slope=vec2f(depth4(coords(pos-ex,dim),k+1u)-depth4(coords(pos+ex,dim),k+1u),depth4(coords(pos+ey,dim),k+1u)-depth4(coords(pos-ey,dim),k+1u))/(2.*cfg[458]);\n slope=select(vec2f(0),slope/max(1.,length(slope)/2.4),depth4(uv,k)>=.08);\n let a=fract(1.+atan2(d.y,d.x)/6.28318530718)*8.;let j=u32(a)%8u;\n let v=mix(depth4(uv,k+2u+j),depth4(uv,k+2u+(j+1u)%8u),fract(a));\n return .12*side+.88*mix(dot(d,slope)/length(vec3f(slope,1)),clamp(v,-1.,1.),cfg[46]);\n}\nfn sat1(x:f32)->f32{return clamp(x,0.0,1.0);}\nfn lumR2(p:u32)->f32{\n let spanR3=select(u32(cfg[0])*u32(cfg[3]),u32(cfg[39]),cfg[39]>0.);\n let v=pix[p+select(0u,spanR3,arrayLength(&pix)>=2u*spanR3)];return dot(vec3f(vec3u(v,v>>8u,v>>16u)&vec3u(255u)),vec3f(.2126,.7152,.0722))/255.;\n}\nfn srgb(x:f32)->f32{return 255.0*select(1.055*pow(max(0.0,x),1.0/2.4)-0.055,12.92*x,x<=0.0031308);}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);if(id.x>=w||id.y>=u32(cfg[3])){return;}\n let i=id.y*w+id.x;nativePixelR2=i;let destIndex=id.y*u32(cfg[42])+id.x;let y=id.y+u32(cfg[2]);let raw=pix[i+u32(cfg[40])];\n let pos=(vec2f(f32(id.x),f32(y))+vec2f(0.5))/vec2f(cfg[0],cfg[1]);\n let A=coords(pos,vec2f(cfg[4],cfg[5]));let F=coords(pos,vec2f(cfg[6],cfg[7]));\n let B=coords(pos,vec2f(cfg[9],cfg[10]));\n let zone=u32(cfg[11]);let person=1.0-mat(A,0u);let skin=sat1(mat(A,1u));let cloth33=cfg[455]*sat1(mat(A,2u));\n let hair29=cfg[455]*smoothstep(0.08,0.88,mat(A,3u));let face38=cfg[455]*smoothstep(0.03,0.86,mat(A,4u))*(1.0-hair29);\n var weight=cfg[12]+(1.0-cfg[12])*person;\n if(zone==1u){weight=person;}else if(zone==2u){weight=1.0-person;}else if(zone==5u){weight=mat(A,20u);}else if(zone>=3u){weight=mat(A,select(1u,3u,zone==4u))*person/max(0.001,person);}\n weight=sat1(weight);if(weight==0.0){outputRGB[destIndex]=raw;return;}\n let remove=cfg[13];let splitMix=cfg[14];let contrast31=cfg[15];let fire31=cfg[16];let spill31=cfg[17];let cap38=cfg[18];let fill38=cfg[19];\n let invLE=mat(A,5u);let specLE=mat(A,6u);let broadLE=mat(A,7u);let learned=mat(A,8u);let roughLE=mat(A,9u);let grainLE=mat(A,10u);\n let tint=sat1(mat(A,11u))*(1.0-skin)*(1.0-hair29);let room=sat1(mat(A,12u));\n let src=vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u);\n let l=dot(vec3f(src),vec3f(0.2126,0.7152,0.0722))/255.0;\n let peak=cfg[48u+max(src.x,max(src.y,src.z))];\n let evShift=.15*tanh(side4(pos)*cfg[43]/.15)+cfg[20]*0.32+cfg[21]*0.45*(1.0-l)*(1.0-l)+cfg[22]*0.45*l*l+cfg[23]*mat(A,13u);\n let exposure=exp2(evShift*4.0);\n let energy=max(0.0,light(F,6u))*room;\n let lighting=vec3f(light(F,0u),light(F,1u),light(F,2u));\n let lit=room*dot(lighting,vec3f(0.213,0.715,0.072));\n let shade=room*light(F,7u)/(0.65+energy);\n let density42=mix(cfg[24],cfg[25],face38);let lift42=mix(cfg[26],cfg[27],face38);\n let cut37=((1.0-0.78*fill38*face38)*contrast31*density42-lift42*1.55*(1.0-smoothstep(0.15,0.85,l)))*shade*(0.88-0.22*skin)*person*(0.62+0.38*smoothstep(0.025,0.29,l));\n var hardR4=.5;\n if(cfg[455]>0.){\n  let planeR4=arrayLength(&stationary)/F.count-2u;\n  let weightR4=light(F,planeR4);\n  if(weightR4>1e-8){hardR4=sat1(light(F,planeR4+1u)/weightR4);}\n }\n let responseR4=2.0*hardR4-1.0;\n var studioHi7=0.0;var studioLo7=0.0;if(cfg[461]>0.0 && cfg[455]>0.0){let baseStudio7=select(22u,25u,cfg[460]>0.0);studioHi7=cfg[461]*responseR4*mat(A,baseStudio7);studioLo7=cfg[461]*responseR4*mat(A,baseStudio7+1u);}let loss=cut37*(1.0+studioLo7)*clamp(1.08-0.23*skin-0.13*roughLE+0.11*cloth33,0.72,1.18)*(1.0-0.42*person*smoothstep(0.20,0.79,peak)*(1.0-remove));\n let fill=select(0.12+0.30/(1.0+(max(loss,0.58)-0.58)/0.30),1.0-loss,loss<0.58);\n let q=lit/(1.0+lit);\n let gain=clamp(cfg[32]+cfg[33]*peak+cfg[34]*sqrt(peak)+(cfg[35]+cfg[36]*peak)*q+cfg[37]*skin+cfg[38]*hair29,0.0,0.42);\n let keyEV=clamp(mat(A,14u),-0.45,0.35)*cfg[28]*person;\n let keyResponse=exp2(keyEV*select(1.0,1.0-peak,keyEV>0.0));\n let rear=sat1(cfg[29]);let texture31=select(0.0,clamp(mat(A,19u),-1.0,1.0),hair29>0.0);\n var key14=1.0;var spec14=1.0;\n if(cfg[30]>0.0&&room>0.0&&hair29+cloth33>0.025){\n  let e=light(F,12u);\n  if(e>0.00001){\n   var T=A;\n   if(cfg[39]>0.0){T=UV(vec4u(i+u32(cfg[40])),vec2f(0),u32(cfg[39]));}\n   let inv=1.0/(e+0.008);\n   let align14=clamp((strand(T,0u)*light(F,10u)+strand(T,1u)*light(F,11u))*inv,-1.0,1.0);\n   let slope14=(strand(T,3u)*light(F,8u)+strand(T,4u)*light(F,9u))*inv/127.0;\n   let hair14=hair29*strand(T,5u)/127.0;let weave14=cloth33*strand(T,6u)/127.0;\n   let silk14=cloth33*sat1(mat(A,15u));let fiber14=sat1(hair14+0.82*silk14+0.34*weave14);\n   let mask14=sat1(hair29+cloth33)*(1.0-skin)*sat1(splitMix);\n   let cavity14=strand(T,7u)/127.0;let crest14=strand(T,8u)/127.0;\n   key14+=mask14*clamp(slope14*(0.74+0.61*weave14+0.24*hair14)-0.21*cavity14,-0.29,0.34);\n   spec14+=mask14*clamp(align14*(0.88*fiber14-0.12*weave14)+slope14*(1.1+0.74*fiber14)+crest14*(0.44+0.61*fiber14)-0.46*cavity14,-0.72,1.32);\n  }\n }\nvar bounceFold7=1.0;\nif(cfg[460]>0.0 && room>0.0 && cfg[455]>0.0){\n let grad7=vec2f(mat(A,22u),mat(A,23u));\n let bend7=mat(A,24u);\n let grain7=mat(A,10u);let band7=mat(A,19u);\n var directional7=0.0;var fine7=0.0;\n if(cfg[30]>0.0){\n  let e7=light(F,12u);\n  if(e7>0.00001){\n   let dir7=vec2f(light(F,8u),light(F,9u))/(e7+.008);\n   directional7=dot(grad7,dir7);\n   var t7=A;\n   if(cfg[39]>0.0){t7=UV(vec4u(i+u32(cfg[40])),vec2f(0),u32(cfg[39]));}\n   fine7=dot(vec2f(strand(t7,3u),strand(t7,4u)),dir7)/127.0;\n   if(cfg[39]>0.0){fine7+=.38*strand(t7,2u);}\n  }\n }\n let material7=(.68+.28*cloth33+.23*hair29)*(1.0-.65*skin);\n let amount7=cfg[460]*max(0.0,responseR4)*material7*smoothstep(.018,.13,l)*(1.0-.56*smoothstep(.86,1.0,l));\n let shape7=clamp(.66*directional7+.36*fine7+.34*bend7+.50*grain7+.17*band7,-.70,.63);\n let trough7=sat1(-.75*bend7-.9*grain7-.25*band7);\n key14*=clamp(1.0+amount7*(shape7-.24*trough7),.22,1.72);\n spec14*=clamp(1.0+amount7*(1.53*shape7-.47*trough7-.22-.15*roughLE),.08,2.15);\n bounceFold7=clamp(1.0+amount7*(.35*shape7-.46*trough7),.32,1.25);\n}\nif(cfg[461]>0.0 && cfg[455]>0.0){let localStudio7=clamp(mat(A,10u)*3.0+mat(A,19u)*.45,-1.0,1.0);spec14*=clamp(1.0+studioHi7*(1.0+.46*localStudio7),.35,1.85);key14*=clamp(1.0+.19*studioHi7*localStudio7-studioLo7*(.18+.55*sat1(shade)+.42*max(0.0,-localStudio7)),.64,1.35);bounceFold7*=clamp(1.0-.36*studioLo7,.80,1.18);}let preserve67=person*(1.0-remove);let boost=(0.84+contrast31*(0.32+0.19*lit/(1.0+lit)))/sqrt(1.0+lit*(0.255+0.265*skin));\nlet diffuse67=(1.0-preserve67*(.72-1.26*gain))*keyResponse;\nlet darkLE=person*(1.0-smoothstep(0.12,0.62,l))*(0.72+0.28*rear);\nlet shadowGuardLE=darkLE*(1.0-.48*tint)*(1.0-.42*smoothstep(.025,.15,specLE));\nlet gloss67=1.0-person*(.18+.13*skin-.10*hair29-.12*tint)*(1.0-.45*remove);\nlet shadow67=1.0-.14*preserve67*smoothstep(.02,.57,shade)*(1.0-smoothstep(.12,.82,lit));\nif(cfg[463]>0. && cfg[455]>0. && room>0. && hair29+cloth33>.035 && skin<.94 && id.x>=2u && id.x+2u<w && y>=2u && y+2u<u32(cfg[1])){\n let massR2=light(F,17u);\n if(massR2>.0001){\n  let invR2=1./(massR2+.006);\n  let pR2=i+u32(cfg[40]);\n  let leftR=lumR2(pR2-1u);let rightR=lumR2(pR2+1u);let upR=lumR2(pR2-w);let downR=lumR2(pR2+w);\n  let ulR=lumR2(pR2-w-1u);let urR=lumR2(pR2-w+1u);let dlR=lumR2(pR2+w-1u);let drR=lumR2(pR2+w+1u);\n  let gxR=(leftR-rightR)*.5+(ulR+dlR-urR-drR)*.25;\n  let gyR=(downR-upR)*.5+(dlR+drR-ulR-urR)*.25;\n  let centerR=lumR2(pR2);let xxR=2.*centerR-leftR-rightR;let yyR=2.*centerR-upR-downR;let xyR=.5*(ulR+drR-urR-dlR);\n  let broadR=centerR-.25*(lumR2(pR2-2u)+lumR2(pR2+2u)+lumR2(pR2-2u*w)+lumR2(pR2+2u*w));\n  let contrastR=max(abs(broadR),max(max(abs(gxR),abs(gyR)),max(abs(xxR),abs(yyR))));\n  let gateR=smoothstep(.007,.045,contrastR)*(1.-smoothstep(.21,.57,contrastR))*smoothstep(.018,.095,l)*(1.-smoothstep(.86,.997,l));\n  if(gateR>0.){\n   let axR=gxR*gxR-gyR*gyR+xxR*xxR-yyR*yyR;let ayR=2.*gxR*gyR+(xxR+yyR)*xyR;\n   let normR=inverseSqrt(.000002+axR*axR+ayR*ayR);\n   var tR=A;\n   if(cfg[39]>0.){tR=UV(vec4u(pR2),vec2f(0),u32(cfg[39]));}\n   let axisR=.56*axR*normR+.44*strand(tR,0u);let axisY=.56*ayR*normR+.44*strand(tR,1u);\n   let coherentR=sat1(length(vec2f(axisR,axisY)));\n   let alignR=clamp((axisR*light(F,15u)+axisY*light(F,16u))*invR2,-1.,1.);\n   let gainR=1./(.047+.113*centerR);\n   let slopeR=clamp((gxR*light(F,13u)+gyR*light(F,14u))*invR2*gainR,-1.,1.);\n   let ridgeR=clamp((.33*(xxR+yyR)+.22*((xxR-yyR)*axisR+xyR*axisY)+.35*broadR)*gainR,-1.,1.);\n   let threadR=sat1(hair29+cloth33);let hairR=hair29/max(.001,hair29+cloth33);\n   let orientR=hairR*alignR+(1.-hairR)*(.60*abs(alignR)+.25*alignR);\n   let amplitudeR=cfg[463]*responseR4*gateR*threadR*(1.-skin)*(.38+.62*coherentR)*sat1(massR2*invR2);\n   let facetR=.48*slopeR+.35*ridgeR-.24*max(0.,-ridgeR);\n   let shineR=.68*orientR+.68*slopeR+.56*ridgeR+.34*max(0.,ridgeR)*orientR-.12;\n   key14*=clamp(1.+amplitudeR*facetR,.45,1.65);\n   spec14*=clamp(1.+amplitudeR*shineR,.14,2.18);\n   bounceFold7*=clamp(1.+.22*amplitudeR*min(0.,ridgeR),.66,1.22);\n  }\n }\n}\nlet hairBL=cfg[462]*hair29*smoothstep(.04,.66,shade);if(hairBL>0.){let peakBL=max(0.,max(light(F,3u),max(light(F,4u),light(F,5u))))*room*spec14;let strandBL=clamp(.70*texture31+.65*grainLE,-.42,.42);spec14*=1.+hairBL*((1.+.32*strandBL)/(1.+.34*peakBL)-1.);}let detailLE=clamp(0.72+0.22*hair29+0.15*cloth33-0.23*skin,0.42,0.96);let anchor=learned*learned;\nlet broad=invLE+(broadLE-invLE)*detailLE;\nlet microLE=clamp((broadLE-invLE)/max(.10,invLE),-.6,.65);\nlet confidence=clamp(.18+.22*remove+.10*skin+.10*abs(microLE),.16,.56);\nlet guided=anchor+confidence*clamp(broad-anchor,-.55*anchor,.75*anchor);\nlet preserve=clamp((.13+.64*smoothstep(.008,.14,abs(grainLE)))*(1.0-.58*skin),0.0,.8);\nlet correctionLE=1.0+splitMix*(guided+preserve*clamp(broad-guided,-.65,.65)-1.0);\nlet occlusionLE=1.0+min(0.0,microLE)*(.08+.09*cloth33)*splitMix;\nlet visibilityLE=1.0-clamp(shade,0.0,1.0)*(.13+.18*person)*(1.0-.60*smoothstep(.18,1.2,lit));\nlet hit33=smoothstep(.28,.94,person)*(1.0-hair29)*smoothstep(.16,1.9,energy);\nlet hot=hair29*fire31*smoothstep(.32,2.9,energy+.48*lit)*(1.-.70*hairBL);\nvar mx=0.0;var minBeam=1e30;var maxBeam=0.0;var rgb=vec3f(0);\nfor(var c=0u;c<3u;c++){\nlet originalLE=cfg[48u+src[c]];\nlet specLossLE=min(originalLE*.64,specLE)*(.30+.56*remove)*splitMix;\nlet albedo=(originalLE-specLossLE)*correctionLE;\nlet diff=max(0.0,lighting[c])*room;\nlet tint43=1.0+(0.12+0.78*tint)*(mat(A,16u+c)-1.0);\nlet spec=spec14*max(0.0,light(F,c+3u))*room*tint43;\nlet incoming=key14*diff*boost/(1.0+face38*cap38*.19*lit)*(.70+.57*remove)*occlusionLE*visibilityLE;\nlet chroma=originalLE/(peak+.00001);\nlet fibre=clamp(1.0+.23*microLE*splitMix+.32*texture31,.54,1.52);\nlet beam=diff+spec/max(.01,tint43);\nminBeam=min(minBeam,beam);maxBeam=max(maxBeam,beam);\nlet dielectric=spec*(.23-.073*skin+.09*(1.0-roughLE))*cfg[31];\nlet reflection=dielectric*(1.0-tint)+spec*tint*(.06+.64*sat1(albedo));\nlet sheen=hit33*spec*(.128*skin+.105*cloth33)*(1.0+.13*microLE*splitMix);\nlet strandTerm=hair29*(1.0-.55*smoothstep(.38,.97,peak))*.38*log(1.0+4.3*reflection)*fibre;\nlet edge=hot*(1.0+.45*texture31)*(.15*spec+.034*diff)*(.64+.68*smoothstep(.1,.8,l))*(.32+.68*chroma);\nlet adjusted=sheen+(1.0-hair29)*reflection+strandTerm+edge;\nvar bounce=0.0;if(cfg[41]>0.0){bounce=bounceAt(B,c)*room*(0.085+0.72*originalLE);}\nlet colourHold=1.0-person*(1.0-chroma)*(.08+.19*hair29)*(1.0-.12*smoothstep(1.6,5.0,spec));\nlet neutralLobe=spec*(.09+.135*(1.0-roughLE)+.038*hair29)*(1.0+.26*grainLE);\nlet scatter=(.11+.22*skin+.07*roughLE)*(1.0-tint)*(1.0-.63*hair29);\nlet response13=1.0+.32*hair29+.38*tint+cloth33*(.46-.66*roughLE)+.14*(1.0-roughLE);\nlet veilLE=response13*(adjusted*colourHold*(1.0-scatter)+neutralLobe*scatter)*gloss67*(.5+.5*visibilityLE);\nlet budgetLE=.025+.58*peak+.14*(1.0-roughLE)+.07*hot;\nlet specGuard9=shadowGuardLE*(.24+.62*roughLE);\nlet reflection67=veilLE*(1.0-specGuard9*(.48+.22*(1.0-chroma)))/(1.0+specGuard9*veilLE/budgetLE);\nlet diffuseBase=originalLE*correctionLE*(1.0-remove)+albedo*remove;\nrgb[c]=bounceFold7*bounce*(1.0-.55*person)*(1.0-.76*shadowGuardLE)+exposure*(shadow67*fill*(1.0-remove)*originalLE+diffuseBase*incoming*diffuse67/(1.0+.22*darkLE*lit)+albedo*remove*max(0.0,evShift)*2.0+reflection67);\nmx=max(mx,rgb[c]);}\nlet floor0=peak*(1.0-remove);let roomLE=1.0-floor0;\nlet knee=floor0+(0.55-0.15*skin+hit33*(0.19*skin+0.14*cloth33))*roomLE*roomLE;\nlet head=1.0-knee;let excess=max(0.0,mx-knee);\nlet compressed=select(mx,knee+head*excess/max(1e-12,head+excess),mx>knee);\nlet bright=smoothstep(0.58,0.98,floor0);let protect=1.0-(0.68-hit33*(0.25*skin+0.37*cloth33))*bright;\nlet goal=select(compressed,floor0+(compressed-floor0)*protect,mx>floor0);\nlet safe=goal-person*smoothstep(.55,.98,floor0)*.30*max(0.0,goal-floor0);\nlet overflow=.24*spill31*hot*(1.-.80*hairBL)*smoothstep(.86,2.85,mx)*(.36+.64*smoothstep(.28,.85,l+.15*texture31));\nlet detail=clamp(microLE,-.42,.38)*(.045+.09*hair29+.065*cloth33)*(1.0-.72*skin)*splitMix;\nlet relief=detail*smoothstep(.28,1.8,lit)*sat1(4.0*(1.0-safe))*max(0.0,safe-floor0);\nlet lightGate=smoothstep(.015,.70,maxBeam)*smoothstep(.005,.35,max(0.0,mx-floor0));\nlet white=smoothstep(.52,.96,minBeam/(maxBeam+.000001))*(1.0-tint);\nlet compressedLE=smoothstep(.24,1.9,mx);\nlet amount=lightGate*(.22+.52*compressedLE)*(.66+.30*cloth33+.025*hair29-.53*skin);\nlet restore=clamp(grainLE*amount,-.16,.13);\nlet headroomLE=max(0.0,1.0-safe);\nlet targetLE=safe+relief+clamp(restore*safe,-.16*safe,.76*headroomLE)+overflow*min(.74,max(0.0,mx-goal));\nlet balance=targetLE/select(mx,1.0,mx==0.0);\nif(white*lightGate>0.0&&mx>0.0){\nlet lo=min(rgb.x,min(rgb.y,rgb.z));let saturation=1.0-lo/mx;\nlet srcSat=1.0-cfg[48u+min(src.x,min(src.y,src.z))]/max(0.00001,peak);\nlet cap=srcSat*(1.0-(1.0-0.85*darkLE)*compressedLE*(0.065+0.045*skin+0.018*hair29));\nlet gray=dot(rgb,vec3f(0.2126,0.7152,0.0722));\nlet t=white*lightGate*sat1((saturation-cap)/max(0.00001,saturation-cap+cap*gray/mx));\nrgb+= (vec3f(gray)-rgb)*t;\n}\nlet hash=((id.x+1u)*0x9e3779b1u)^((y+1u)*0x85ebca77u);\nlet d=f32(hash^(hash>>16u))/4294967296.0;\nvar word=raw&0xff000000u;\nfor(var c=0u;c<3u;c++){\n let before=f32(src[c]);let value=before+weight*(srgb(rgb[c]*balance)-before);\n let quant=select(before,clamp(floor(value+d),0.0,255.0),abs(value-before)>0.0001);\n word|=u32(quant)<<(8u*c);\n}\noutputRGB[destIndex]=word;\n}\n", "@group(0) @binding(0) var<storage,read> pix:array<u32>;\n@group(0) @binding(1) var<storage,read> stationary:array<f32>;\n@group(0) @binding(2) var<storage,read> moving:array<f32>;\n@group(0) @binding(3) var<storage,read> material:array<f32>;\n@group(0) @binding(7) var<storage,read> cfg:array<f32>;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\nfn light(uv:UV,k:u32)->f32{\n let j=uv.idx+vec4u(k*uv.count);var v=vec4f(stationary[j.x],stationary[j.y],stationary[j.z],stationary[j.w]);\n if(cfg[8]>0.0){v+=vec4f(moving[j.x],moving[j.y],moving[j.z],moving[j.w]);}\n return blend4(v,uv.frac);\n}\n@group(0) @binding(4) var<storage,read_write> lit:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> temp4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> outB:array<f32>;\n@compute @workgroup_size(8,8)\nfn emit4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;let pos=(vec2f(id.xy)+.5)/vec2f(cfg[0],cfg[1]);\n let A=coords(pos,vec2f(cfg[4],cfg[5]));let F=coords(pos,vec2f(cfg[6],cfg[7]));\n let raw=pix[i];let v=vec3f(cfg[48u+(raw&255u)],cfg[48u+((raw>>8u)&255u)],cfg[48u+((raw>>16u)&255u)]);\n let lum=dot(v,vec3f(.213,.715,.072));let peak=.62*lum+.38*max(max(v.r,v.g),v.b);\n let spec=light(F,3u)+light(F,4u)+light(F,5u);\n let hi=clamp(peak*(.35+.65*smoothstep(.19,.94,peak))+min(.42,mat(A,21u)*2.+spec*.05)*sqrt(lum),0.,1.);\n let e=select(smoothstep(cfg[304],1.,hi),select(0.,1.,hi>=1.),cfg[304]>=1.)*cfg[305];\n lit[i]=vec4f(e*mix(vec3f(lum),v,cfg[306]),mat(A,0u));\n}\nfn blur4(id:vec3u,axis:bool,last:bool){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;let r=select(u32(cfg[307]),1u,last);\n let pos=select(id.x,id.y,axis);let first=min(r,pos);let end=min(r,select(w,h,axis)-1u-pos);\n let delta=select(1u,w,axis);var col=vec3f(0);\n for(var k=0u;k<=first+end;k++){\n  let j=i-first*delta+k*delta;if(axis!=last){col+=temp4[j].xyz;}else{col+=lit[j].xyz;}\n }\n col/=f32(first+end+1u);\n if(last&&axis){outB[i]=col.x;outB[i+w*h]=col.y;outB[i+2u*w*h]=col.z;}\n else if(axis!=last){lit[i]=vec4f(col,temp4[i].w);}else{temp4[i]=vec4f(col,lit[i].w);}\n}\n@compute @workgroup_size(8,8) fn bx(@builtin(global_invocation_id) id:vec3u){blur4(id,false,false);}\n@compute @workgroup_size(8,8) fn by(@builtin(global_invocation_id) id:vec3u){blur4(id,true,false);}\n@compute @workgroup_size(8,8) fn fx(@builtin(global_invocation_id) id:vec3u){blur4(id,false,true);}\n@compute @workgroup_size(8,8) fn fy(@builtin(global_invocation_id) id:vec3u){blur4(id,true,true);}\n@compute @workgroup_size(8,8)\nfn spread4(@builtin(global_invocation_id) id:vec3u){\n let w=u32(cfg[0]);let h=u32(cfg[1]);if(id.x>=w||id.y>=h){return;}\n let i=id.y*w+id.x;var den=0.;var sum=vec3f(0);\n for(var a=0u;a<u32(cfg[309]);a++){\n  let t=310u+a*3u;let p=vec2i(id.xy)+vec2i(i32(cfg[t]),i32(cfg[t+1u]));\n  if(any(p<vec2i(0))||any(p>=vec2i(i32(w),i32(h)))){continue;}\n  let j=u32(p.y)*w+u32(p.x);let mid=(vec2u(p)+id.xy)/2u;\n  let dz=lit[j].w-lit[i].w;let block=max(0.,lit[mid.y*w+mid.x].w-max(lit[i].w,lit[j].w)-.04);\n  den+=cfg[t+2u];sum+=lit[j].xyz*(cfg[t+2u]/(1.+cfg[308]*(48.*dz*dz+160.*block*block)));\n }\n temp4[i]=vec4f(sum/max(.01,den),0.);\n}", "@group(0) @binding(0) var pix:texture_2d<f32>;\n@group(0) @binding(1) var<storage,read> material:array<f32>;\n@group(0) @binding(2) var<storage,read> cfg:array<f32>;\n@group(0) @binding(3) var<storage,read_write> a:array<vec4f>;\n@group(0) @binding(4) var<storage,read_write> b:array<vec4f>;\n@group(0) @binding(5) var<storage,read_write> light4:array<vec4f>;\n@group(0) @binding(6) var<storage,read_write> glass4:array<vec4f>;\n@group(0) @binding(7) var result:texture_storage_2d<rgba8unorm,write>;\n@group(0) @binding(8) var<uniform> mode:vec4u;\nstruct UV {idx:vec4u, frac:vec2f, count:u32}\nfn coords(pos:vec2f,dims:vec2f)->UV{\n let z=clamp(pos*dims-vec2f(0.5),vec2f(0),dims-vec2f(1));let a=vec2u(z);let b=min(a+vec2u(1),vec2u(dims)-vec2u(1));\n return UV(vec4u(a.x,b.x,a.x,b.x)+u32(dims.x)*vec4u(a.y,a.y,b.y,b.y),fract(z),u32(dims.x*dims.y));\n}\nfn blend4(v:vec4f,f:vec2f)->f32{\n let a=v.x+(v.y-v.x)*f.x;let b=v.z+(v.w-v.z)*f.x;return a+(b-a)*f.y;\n}\nfn mat(uv:UV,k:u32)->f32{let j=uv.idx+vec4u(k*uv.count);return blend4(vec4f(material[j.x],material[j.y],material[j.z],material[j.w]),uv.frac);}\n\nfn gate4(pos:vec2f)->f32{\n let uv=coords(pos,vec2f(cfg[2],cfg[3]));let z=u32(cfg[4]);\n if(z==5u){return mat(uv,20u);}\n if(z>2u){return mat(uv,select(1u,3u,z==4u));}\n let bg=mat(uv,0u);let p=smoothstep(.13,.86,1.-bg);\n if(z==1u){return p;}if(z==2u){return bg;}return mix(cfg[5],1.,p);\n}\nfn sample4(uv:UV,glass:bool)->vec3f{\n let j=uv.idx;let f=uv.frac;\n if(glass){return mix(mix(glass4[j.x].xyz,glass4[j.y].xyz,f.x),mix(glass4[j.z].xyz,glass4[j.w].xyz,f.x),f.y);}\n return mix(mix(light4[j.x].xyz,light4[j.y].xyz,f.x),mix(light4[j.z].xyz,light4[j.w].xyz,f.x),f.y);\n}\n@compute @workgroup_size(8,8)\nfn main(@builtin(global_invocation_id) id:vec3u){\n let dim=vec2u(u32(cfg[0]),u32(cfg[1]));let step4=mode.x;\n if(step4==16u){\n  if(id.x>=mode.y||id.y>=mode.z){return;}\n  let i=id.y*mode.y+id.x;let raw=pack4x8unorm(textureLoad(pix,vec2i(id.xy),0));\n  let pos=(vec2f(vec2u(id.x,id.y+mode.w))+vec2f(.5))/vec2f(cfg[6],cfg[7]);\n  let m=gate4(pos);let uv=coords(pos,vec2f(dim));let add=sample4(uv,false);let glass=sample4(uv,true);\n  var px=vec3f(vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u));\n  if((raw>>24u)>0u){\n   for(var k=0u;k<3u;k++){\n    let mid=dot(px,vec3f(.213,.715,.072))/255.;\n    let glow=m*(1.-exp(-add[k]))*(.24+.76*smoothstep(.02,.62,mid));\n    px[k]=clamp(round(px[k]+(255.-px[k])*(glow+(1.-glow)*select(m,1.,cfg[4]==0.)*(1.-exp(-glass[k])))),0.,255.);\n   }\n  }\n  textureStore(result,vec2i(id.xy),vec4f(px,f32(raw>>24u))/255.);return;\n }\n if(any(id.xy>=dim)){return;}\n let i=id.y*dim.x+id.x;let pos=(vec2f(id.xy)+vec2f(.5))/vec2f(dim);\n if(step4==15u){\n  let uv=coords(pos,vec2f(cfg[2],cfg[3]));let shield=1.-.96*cfg[8]*smoothstep(.04,.74,mat(uv,4u));\n  var v=vec3f(0);\n  for(var j=0u;j<u32(cfg[9]);j++){\n   let idx=32u+j*10u;let delta=vec2f(id.xy)-vec2f(cfg[idx],cfg[idx+1u]);let d2=dot(delta,delta);\n   let tint=vec3f(cfg[idx+2u],cfg[idx+3u],cfg[idx+4u]);\n   if(cfg[idx+5u]>0.){\n    v+=tint*(cfg[idx+6u]*shield*exp(-d2/cfg[idx+5u])+.38/pow(1.+d2/cfg[idx+7u],cfg[idx+8u]));\n   }else{\n    let r=cfg[idx+6u];let d=sqrt(d2)/r;let soft=cfg[idx+7u];\n    if(d<=2.){v+=tint*shield*(1.-smoothstep(1.-soft,1.+soft,d))*(.34+.45*smoothstep(.36,.96,d)+.21*exp(-(d-.82)*(d-.82)/.007));}\n   }\n  }\n  glass4[i]=vec4f(v,0);light4[i]=vec4f(0);return;\n }\n let k=10u+mode.y*8u;\n if(step4==0u){\n  let raw=pack4x8unorm(textureLoad(pix,vec2i(id.xy),0));let src=vec3f(vec3u(raw,raw>>8u,raw>>16u)&vec3u(255u))/255.;\n  let l=dot(src,vec3f(.213,.715,.072));let t=cfg[k+1u];let knee=cfg[k+2u];\n  let excess=clamp((l-t+knee)/max(.000001,1.-t+knee),0.,1.);\n  let gate=smoothstep(t-knee,t+max(knee,.000001),l)*(.22+.78*excess)*gate4(pos)*f32(raw>>24u)/255.;\n  let rgba=vec4f(src,l);let lin=select(rgba/12.92,pow((rgba+.055)/1.055,vec4f(2.4)),rgba>.04045);\n  a[i]=vec4f(gate*max(vec3f(0),mix(vec3f(lin.w),lin.xyz,cfg[k+3u])),0);return;\n }\n let horizontal=step4%2u==1u;let r=u32(cfg[k+6u])*select(1u,2u,step4>6u);\n let x=select(id.y,id.x,horizontal);let left=min(x,r);let right=min(r,select(dim.y,dim.x,horizontal)-x-1u);\n var sum=vec4f(0);\n for(var j=0u;j<=left+right;j++){\n  let idx=i+(j-left)*select(dim.x,1u,horizontal);\n  if(horizontal){sum+=a[idx];}else{sum+=b[idx];}\n }\n let avg=sum/f32(1u+left+right);\n if(horizontal){b[i]=avg;}else{a[i]=avg;}\n if(step4==6u||step4==12u){\n  light4[i]+=avg*cfg[k]*(vec4f(1)+vec4f(.65,0,-.65,0)*cfg[k+4u])*select(1.-cfg[k+5u],cfg[k+5u],step4==12u);\n }\n}\n"];
  let ready4=null,failed4=''
  function init4(d){
   if(ready4?.device===d)return ready4.promise
@@ -3201,13 +3201,15 @@ fn extract3(i:u32,j:u32)->f32{
   const micro=!!active.length&&A.headsCPU3===18&&!draft,sss=$('sss38').checked
   const lower=A.lower,t=lower?.guess||2
   const fixed=active.filter(l=>l!==lamps[selected]),moving=active.filter(l=>l===lamps[selected])
-  const batches=(fixed.length&&moving.length?[fixed,moving]:[active]).map(group=>{
+  const batches=(!params.nativeR2&&fixed.length&&moving.length?[fixed,moving]:[active]).map(group=>{
    const cfg=new Float32Array(80+40*group.length)
    cfg.set([fw,fh,m.w,m.h,A.w,A.h,P?.w||1,P?.h||1,m.unit,+!!b,o[0],o[1],o[2],o[3],o[4],o[6],o[9],res,+!!head?.face,group.length,
     +draft,mix70,+(quality27()&&!draft),val('gloss')/100,val('hair252')/100,val('hairRim252')/100,val('dressRim252')/100,val('match4431')*.01,val('residual28')*.01,val('face13')/100,
     sss?val('trans38')*.01:0,o[5],o[8],+!!A.hasPerson,t,+!!lower?.valid,+!!A.normalLayer?.[2]?.length,+!!head,head?.fx||0,head?.fy||0,head?.radius||0,head?.top||0,head?.height||0,+micro,
     [.55,.29,.85,.15,.18,.50,.50,.45][t],[1,1.2,.75,1.36,1.34,.63,.92,.72][t],...[[.1,0,0],[.063,.55,.77],[.31,.035,0],[.017,.94,.05],[.035,.81,.67],[.38,.018,0],[.14,.19,.31],[.16,.10,0]][t]])
    const radius=(head?.face?Math.min(head.radius*fw/A.w,.19*Math.max(fw,fh)):.08*Math.max(fw,fh))*val('rad38')/100,warm=val('red38')/100
+   cfg[78]=+(params.fiberPowerR2>0);
+   cfg[79]=cfg[78]?18:micro?13:8
    cfg.set([sss?val('mix38')/100:0,val('edge38')/100,radius*(1+.65*warm),radius*(1-.2*warm),radius*(1-.55*warm),(head?.radius||0)*fw/A.w,val('soft38')/100,val('fill38')/100,val('spec38')/100],50)
    group.forEach((l,j)=>{
     const f=fixture(l,A),hard=l.hard21/100,size=.08+1.32*(1-hard),[rx,ry]=[[.05,.05],[.46,.60],[.045,.045],[.35,.35],[.62,.62],[.105,.65],[.26,.26],[.095,.095]][l.shade]
@@ -3237,7 +3239,7 @@ fn extract3(i:u32,j:u32)->f32{
    const pipelines=await init4(d)
    const put=(key,a,usage)=>{const buf=pool(key,a.byteLength,usage);d.queue.writeBuffer(buf,0,a);return buf}
    const zero=pool('empty4',16)
-   const matFields=[...A.maps.slice(0,5),A.intrinsic[3],A.intrinsic[4],A.intrinsic[11],A.intrinsic[params.gainPlane],...A.surfaceLE.slice(0,2),A.finishHD[2],reach?.[0],A.edge?.[0],A.softLE?.gain,A.finishHD[0],...A.tint43,A.texture[2],A.lower?.mask?.[0],A.intrinsic[1]]
+   const matFields=[...A.maps.slice(0,5),A.intrinsic[3],A.intrinsic[4],A.intrinsic[11],A.intrinsic[params.gainPlane],...A.surfaceLE.slice(0,2),A.finishHD[2],reach?.[0],A.edge?.[0],A.softLE?.gain,A.finishHD[0],...A.tint43,A.texture[2],A.lower?.mask?.[0],A.intrinsic[1],...(params.foldPlanes7||[]),...(params.studioPlanes7||[])]
    const extra=[A.normalLayer?.[0],A.normalLayer?.[1],A.normalLayer?.[2],A.finishHD[1],A.texture[0],A.texture[1],A.lower?.mask?.[0],A.finish10?.[0],A.finish10?.[1],...Array.from({length:6},(_,i)=>A.rims?.[i]),A.tail44?.[0],A.softLE?.guide?.[0]]
    const refs=[A,A.lower?.rev,A.lower?.key,A.depthLE,A.normalLE,...matFields,...extra,T,m,b,P]
    function pack(key,list){
@@ -3252,20 +3254,24 @@ fn extract3(i:u32,j:u32)->f32{
    }
    const mat=pack('mat4',matFields)
    const sceneList=[m.alpha,m.vertices[0],...T.maps,...(b?[b.alpha,b.vertices[0],...T.background.maps]:[])]
-   const results=[],ids=[]
-   let runs=0
-   for(const [slot,cfg] of batches.entries()){
-    const key=tag+'field'+slot
-    if(!cfg[19]){results.push(zero);continue}
-    const dest=pool(key,n*(micro?52:32))
-    const rec=cache.get(key)
-    results.push(dest)
-    if(rec.id4&&refs.every((x,i)=>rec.ids[i]===x)&&rec.params.length===cfg.length&&cfg.every((v,i)=>Object.is(v,rec.params[i]))){ids.push(rec.id4);continue}
+   function resourcesR2(){
     const scene=planes('rayScene',m.w*m.h,sceneList),pyr=P?planes('rayPyramid',P.w*P.h,P.layers):zero
     const aux=pack('aux4',extra)
     const lut=pool('lut4',2189*4,undefined,[lut253,residualNet28],buf=>{
      d.queue.writeBuffer(buf,0,lut253);d.queue.writeBuffer(buf,2080*4,new Float32Array(residualNet28.flat(Infinity)))
     })
+    return {scene,pyr,aux,lut}
+   }
+   const results=[],ids=[]
+   let runs=0
+   for(const [slot,cfg] of batches.entries()){
+    const key=tag+'field'+slot
+    if(!cfg[19]){results.push(zero);continue}
+    const dest=pool(key,n*4*(cfg[79]+2))
+    const rec=cache.get(key)
+    results.push(dest)
+    if(rec.id4&&refs.every((x,i)=>rec.ids[i]===x)&&rec.params.length===cfg.length&&cfg.every((v,i)=>Object.is(v,rec.params[i]))){ids.push(rec.id4);continue}
+    const {scene,pyr,aux,lut}=resourcesR2()
     const constants=put('lightCfg4'+slot,cfg)
     const mask=pool('mask4',32*n),buf=pool('tmp4',32*n),tmp=pool('tmpB4',16*n),near=pool('near4',cfg[18]?16*n:16)
     const rect=put('rect4'+slot,new Uint32Array([fw,fh,0,0,fw,fh,0,0]))
@@ -3285,7 +3291,7 @@ fn extract3(i:u32,j:u32)->f32{
     }
     rec.ids=refs;rec.params=cfg;rec.id4={};ids.push(rec.id4);runs++
    }
-   const [stationary,moving=zero]=results
+   let [stationary,moving=zero]=results
    let indirect=zero,bw=1,bh=1
    const constants=(width,height,y,lines,pitch,probe)=>{
     const dir=plan.k&&plan.dirOn
@@ -3293,7 +3299,8 @@ fn extract3(i:u32,j:u32)->f32{
     a.set([width,height,y,lines,A.w,A.h,fw,fh,+(results.length===2),bw,bh,...params.values])
     if(probe)a[30]=0
     a.set(fit67[2],32);a.set([!probe&&tile?tile.frame.width*tile.frame.height:0,!probe&&tile?tile.lo:0,+!!(!probe&&spill),pitch,plan.k,plan.u,plan.v,plan.dirMix,+!!dir],39)
-    a[455]=+!!batches[0][19];a.set(decode27,48)
+    a[463]=probe?0:params.fiberPowerR2;
+    a[462]=params.rearBL;a[461]=params.studioPlanes7?params.studioGain7:0;a[460]=params.foldPlanes7?params.foldPower7:0;a[455]=+!!batches[0][19];a.set(decode27,48)
     if(dir){a.set([m.w,m.h,m.unit,+!!b],456);}
     return a
    }
@@ -3311,7 +3318,7 @@ fn extract3(i:u32,j:u32)->f32{
     bw=Math.max(1,Math.round(w*scale));bh=Math.max(1,Math.round(h*scale))
     const size=bw*bh,src=draft?A.tiny40:A.base40
     const key=tag+'spill'
-    const refsB=[src,...ids,...params.values,plan.k,plan.u,plan.v,spill,plan.range,plan.gate,plan.color,plan.guard,bw,bh]
+    const refsB=[src,params.rearBL,params.studioGain7,params.foldPower7,...ids,...params.values,plan.k,plan.u,plan.v,spill,plan.range,plan.gate,plan.color,plan.guard,bw,bh]
     const result=pool(key,12*size),rec=cache.get(key)
     if(!rec.ids||rec.ids.length!==refsB.length||refsB.some((x,i)=>rec.ids[i]!==x)){
      const source=pool(tag+'probe',4*size,undefined,[src,bw,bh],buf=>{
@@ -3333,12 +3340,29 @@ fn extract3(i:u32,j:u32)->f32{
     }
     indirect=result
    }
-   const tex=micro?(tile?texture(tile.frame):planes('texture',N,A.texture)):zero
-   const src=pool(tag+'source',data.byteLength,undefined,!top&&!tile&&rows===h&&!present?.export4?[A.base40,w,h]:null,buf=>d.queue.writeBuffer(buf,0,data))
+   // Export only. Keep the filtered whole-frame field for soft light and bounce.
+   const nativeR2=params.nativeR2&&batches[0][19]>0
+   if(nativeR2){
+    const full=batches[0].slice(),{scene,pyr,aux,lut}=resourcesR2()
+    full[0]=w;full[1]=rows;full[17]=Math.max(w,h);full[76]=top;full[77]=h
+    const lampCfg=put('nativeCfgR2',full),mask=pool('nativeMaskR2',32*w*rows)
+    moving=pool('nativeFieldR2',w*rows*4*(full[79]+2))
+    dispatch(pipelines.lamp,group(pipelines.lamp.getBindGroupLayout(0),[lampCfg,scene,mat,pyr,moving,aux,lut,mask]),w,rows)
+    runs++
+   }
+   const tex=(micro||params.fiberPowerR2>0)?(tile?texture(tile.clean||tile.frame):planes('texture',N,A.texture)):zero
+   const sourceBytesR2=tile?tile.frame.data:data
+   const guideBytes=params.fiberPowerR2>0&&params.guideR3?.data.length===sourceBytesR2.length?params.guideR3.data:null
+   const src=pool(tag+'source',sourceBytesR2.byteLength*(guideBytes?2:1),undefined,!top&&!tile&&rows===h&&!present?.export4?[A.base40,w,h,guideBytes]:null,buf=>{
+    d.queue.writeBuffer(buf,0,sourceBytesR2)
+    if(guideBytes)d.queue.writeBuffer(buf,sourceBytesR2.byteLength,guideBytes)
+   })
    const direct=present&&w<=d.limits.maxTextureDimension2D&&rows<=d.limits.maxTextureDimension2D&&typeof OffscreenCanvas!=='undefined'&&typeof OffscreenCanvas.prototype.transferToImageBitmap==='function'
    const pitch=direct?Math.ceil(w/64)*64:w
    const dest=pool('result',pitch*4*rows,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC)
-   const cfg=composeParams('composeCfg4',constants(w,h,top,rows,pitch,false))
+   const packedR2=constants(w,h,top,rows,pitch,false)
+   packedR2[454]=+nativeR2
+   const cfg=composeParams('composeCfg4',packedR2)
    compose(src,tex,dest,cfg,w,rows)
    if(direct){
     const surface=new OffscreenCanvas(w,rows),view=surface.getContext('webgpu')
@@ -4096,7 +4120,10 @@ function visibility10(T,patch,x,y,w,h,dx,dy,dz,radius,options,softness,draft){
  return 1-clip(options[0]*edge*blocked*.88,0,.92)
 }
 let previewMemo3=null
-function* compute25(A,W,H,active,res,cache,accel=false){
+// The last two light planes hold incident weight and its hardness moment.
+function localHardR4(weight,moment){return weight>1e-8?clip(moment/weight):.5}
+function signedGainR5(h){return 2*h-1}
+function* compute25(A,W,H,active,res,cache,accel=false,stripe=null){
  const mix44=val("match4431")*.01;const residualMix=val('residual28')*.01;
  const features28=new Float32Array(7),pred28=[0];
  if(!active.length)return null;
@@ -4107,7 +4134,7 @@ function* compute25(A,W,H,active,res,cache,accel=false){
  const faceGain13=val("face13")/100||0;
  const trans38=$('sss38').checked?val('trans38')*.01:0;
  const strength70=mix70;
- const key=JSON.stringify([res,accel,A.headsCPU3,A.levelLE,A.depthLE,A.normalLE,strength70,mix44,trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,gloss,hairGain,hairBack,dressBack,A.lower?.rev]);if(A[cache]?.key===key)return A[cache];
+ const key=JSON.stringify([res,accel,!draft25,A.headsCPU3,A.levelLE,A.depthLE,A.normalLE,strength70,mix44,trans38,$('sss38').checked,...['mix38','rad38','red38','edge38','soft38','fill38','spec38'].map(k=>val(k)),residualMix,quality27(),$("natural191").checked,faceGain13,options11,active,W,H,lower?.key,k253,gloss,hairGain,hairBack,dressBack,A.lower?.rev]);if(!stripe&&A[cache]?.key===key)return A[cache];
  
 
  const head18=subject18(A);const lights=active.map(l=>{
@@ -4128,16 +4155,18 @@ function* compute25(A,W,H,active,res,cache,accel=false){
  const geoG1=useG1?new Float32Array(w*h*17):null,fluxG1=useG1?new Float32Array(w*h*4*lights.length):null
  const identityG1=[A.finishHD,A.surfaceLE,res,A.transport,A.maps,A.normalLayer,A.finish10,A.texture,A.lower?.mask,A.lower?.rev,A.lower?.key,k253,lower?.valid,w,h]
  const microOn=A.headsCPU3===18&&!draft25
- const maps=Array.from({length:microOn?13:8},()=>new Float32Array(w*h));
+ const fiberOnR2=!draft25;
+ const hardIndexR4=fiberOnR2?18:microOn?13:8;
+ const maps=Array.from({length:hardIndexR4+2},()=>new Float32Array(w*(stripe?.rows??h)));
  let samples3=null
- if(w*h<=16384){
+ if(!stripe&&w*h<=16384){
   const ids=[...identityG1,A.edge,A.rims,A.hasPerson,head18?.face,head18?.radius,head18?.fx,head18?.fy,head18?.top,head18?.height,A.depthLE,A.normalLE]
   if(!previewMemo3||!ids.every((v,k)=>Object.is(v,previewMemo3.ids[k])))previewMemo3={ids,rows:new Array(w*h)}
   samples3=previewMemo3.rows
  }
- for(let i=0;i<w*h;i++){
+ for(let i=0;i<maps[0].length;i++){
   if(!(i&255))yield;
-  const x=i%w,y=i/w|0;
+  const x=i%w,y=(i/w|0)+(stripe?.top??0);
   const saved3=samples3?.[i]
   const patch66=saved3?saved3.patch66:sample66(T,x,y,w,h),Z=patch66?.z||0;
   const X=(2*x+1-w)/res*(1-Z/11),Y=(h-2*y-1)/res*(1-Z/11);
@@ -4196,7 +4225,7 @@ function* compute25(A,W,H,active,res,cache,accel=false){
     case 7:beam=axis14**3*(1-smooth(.16,.37,radial14))*(.86+.14*axis14**24);break
    }
    beam*=1+(spill14-1)*(1-person13);
-   const top18=crown*smooth(.27,.91,dy/r);
+   const top18=crown*smooth(.27,.91,dy/r)*(1-.74*smooth(.015,.55,-l.p[2]/l.dist)*(1-clip(.54*thin+.46*wide)));
    const nl9=clip((dx*m.nx+dy*m.ny+dz*m.nz)/r,-1,1)
    const rayIdx=4*(lampG1*w*h+i)
    const rayMix=(zz,rr,c)=>{
@@ -4249,17 +4278,31 @@ function* compute25(A,W,H,active,res,cache,accel=false){
    const side=smooth(.05,.65,offset);
    const alignment=cos0-dz/r;
    const wrap=(1-side+side*smooth(-.45,.86,aim))*(.66+.46*smooth(-.23,.36,alignment));
-   const fiber=(.28*thin+.18*wide+.54*hairCurve*wide**.35)*(1+.4*m.fold);
+   
    const clothEdge=.36*thin+.12*wide+.52*clothCurve*wide**.35;
    const lowerRim=[1,1.2,.75,1.36,1.34,.63,.92,.72][k253];
    // Store incident energy separately from reflected light, additive across cached lamps.
    maps[7][i]+=incidence*(.50+.84*rear)*(1-vis*smooth(-.32,.78,cos0));maps[6][i]+=incidence*(.50+.84*rear);
+   const weightR4=incidence*(.12+.88*vis)*(.213*l.rgb[0]+.715*l.rgb[1]+.072*l.rgb[2]);
+   maps[hardIndexR4][i]+=weightR4;maps[hardIndexR4+1][i]+=weightR4*l.hard;
    const grazing=clip(1-half65), transmission=wrap*(.64*wide+.21*thin+.15*grazing);
    // Keep the face softer than the shoulders and exposed limbs.
    const strong33=person13*smooth(.20,2.25,incidence);
-   const skinRim=rear*transmission*m.skin*(.42-.25*face30+strong33*(.74-.43*face30));
-   const silk=rear*wrap*(.28*wide+.14*hairCurve+.16*top18+.18*smooth(.02,.54,alignment))*(.75+.35*m.fold);
-   const rim=incidence*(skinRim+hairBack*m.hair*silk)+incidence*rear*wrap*(hairBack*m.hair*fiber*2.1+dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*(.78+.48*m.satin+.26*m.fold+strong33*(.42+.28*m.satin)));
+   // The backlight sees a narrow, partially transmitting shell, not a second diffuse surface.
+   const outlineBL=clip(.54*thin+.46*wide);
+   const depthBL=Math.max(0,rimDistance);
+   const shellBL=outlineBL*(.28+.72*Math.exp(-3.8*depthBL));
+   const passBL=(.18+.82*clip(vis))*(.24+.76*shellBL);
+   const guardBL=rear*clip(m.hair)*(1-.52*shellBL);
+   const reflectedBL=(1-.62*guardBL)/(1+.24*guardBL*incidence);
+   const hairFluxBL=incidence*rear*wrap*hairBack*m.hair*passBL*
+     (.64*thin+.31*wide+.24*hairCurve*outlineBL+.12*top18*outlineBL)*
+     clip(1+.25*m.fold,.74,1.24);
+   const hairRimBL=hairFluxBL/(1+hairFluxBL/(.48+1.45*shellBL));
+   const skinRim=rear*transmission*m.skin*(.42-.25*face30+strong33*(.74-.43*face30))*
+     (.35+.65*clip(vis))*(.48+.52*outlineBL)/(1+.26*incidence);
+   const clothBL=incidence*rear*wrap*dressBack*(m.cloth*(1-lowerMix)+lowerMix*lowerRim)*clothEdge*(.78+.48*m.satin+.26*m.fold+strong33*(.42+.28*m.satin));
+   const rim=incidence*skinRim+hairRimBL+clothBL*(.42+.58*clip(vis))/(1+.25*clothBL);
    const specBase28=surface*(1+relief*.32*(surface-.52))*(1+face13*.14*facing)+face13*.09*front30;
    // A high source catches the crown but puts less direct light on the frontal face.
    const high44=smooth(.48,.94,dy/r),side44=smooth(.2,.85,Math.abs(dx)/r);
@@ -4284,6 +4327,13 @@ function* compute25(A,W,H,active,res,cache,accel=false){
    strength*=key13*(.12+.88*direct9)*(1-.16*m.weave*(1-direct9))
    const skinScatter10=trans38*m.skin*incidence*key44*cast10*(.52+.48*localVis10)*wrap10*(1-direct9)*.26
    // Signed tangent light and axial half-vector moments survive opposing lights.
+   if(fiberOnR2&&incidence>0){
+    const lightR=incidence*(.28+.72*vis)*(.213*l.rgb[0]+.715*l.rgb[1]+.072*l.rgb[2]);
+    const xR=dx/r,yR=dy/r,spreadR=size/r;
+    const energyR=lightR/(1+.8*spreadR),axisGainR=energyR/(.055+xR*xR+yR*yR+.48*spreadR*spreadR);
+    maps[13][i]+=energyR*xR;maps[14][i]+=energyR*yR;
+    maps[15][i]+=axisGainR*(xR*xR-yR*yR);maps[16][i]+=axisGainR*2*xR*yR;maps[17][i]+=lightR
+   }
    if(microOn&&incidence>0){
     const e14=incidence*vis*clip(nl9)*(.213*l.rgb[0]+.715*l.rgb[1]+.072*l.rgb[2])
     const dot14=(dx*m.nx+dy*m.ny+dz*m.nz)/r
@@ -4295,8 +4345,8 @@ function* compute25(A,W,H,active,res,cache,accel=false){
     maps[11][i]+=norm14*2*hx14*hy14
     maps[12][i]+=e14
    }
-   if(useG1&&beam>.00001)fluxG1[indexG1]=incidence*vis*gloss*glint14*hairMix
-   const spec9=!useG1&&gloss>0&&beam>.00001?reflect9(m,l,dx,dy,dz,r,nl9)*incidence*vis*gloss*glint14*hairMix:0
+   if(useG1&&beam>.00001)fluxG1[indexG1]=incidence*vis*gloss*glint14*hairMix*reflectedBL
+   const spec9=!useG1&&gloss>0&&beam>.00001?reflect9(m,l,dx,dy,dz,r,nl9)*incidence*vis*gloss*glint14*hairMix*reflectedBL:0
    if(strong33>0&&gloss>0&&cos0>0&&(body33+cloth33)>.001){
     const nh33=half65;
     const broad33=nh33**(12-7*soft);
@@ -4306,13 +4356,13 @@ function* compute25(A,W,H,active,res,cache,accel=false){
      cloth33*(.045*broad33+gloss33*(.14*broad33+.70*band33))*(.72+.68*m.fold))
    }
    for(let c=0;c<3;c++){
-    const f=strength*l.rgb[c]*diffuse33;
+    const f=strength*l.rgb[c]*diffuse33*(1-.48*guardBL);
     maps[c][i]+=f+skinScatter10*l.rgb[c]*[1,.53,.32][c];
     const reflect44=1+tail44*(.69*m.hair+.56*m.cloth+.23*m.skin)-mix44*face30*(.12+.18*high44);
-    const topFiber44=incidence*crown*high44*mix44*hairBack*(.09+.16*clip(alignment))*(.35+.65*vis);
-    const extraG1=reflect44*((residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*((.32-.10*m.hair-.08*m.weave)*shine*glint14+.08*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
+    const topFiber44=incidence*crown*high44*mix44*hairBack*(.09+.16*clip(alignment))*(.35+.65*vis)*(1-rear+rear*shellBL*.38)/(1+.55*rear*incidence);
+    const extraG1=(1+(reflect44-1)*(1-.78*guardBL))*(reflectedBL*(residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*((.32-.10*m.hair-.08*m.weave)*shine*glint14+.08*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
     if(useG1)fluxG1[indexG1+1+c]=extraG1
-    else maps[c+3][i]+=spec9*l.rgb[c]+reflect44*((residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*((.32-.10*m.hair-.08*m.weave)*shine*glint14+.08*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
+    else maps[c+3][i]+=spec9*l.rgb[c]+(1+(reflect44-1)*(1-.78*guardBL))*(reflectedBL*(residualMix?Math.max(0,f+incidence*hairMix*(specBase28-shaped)*vis*l.rgb[c]):f)*((.32-.10*m.hair-.08*m.weave)*shine*glint14+.08*top18)+(rim*(1+mix44*rear*(.26*wide-.24*(1-wrap)))+topFiber44)*l.rgb[c])+trans38*incidence*rear*skinRim*l.rgb[c]*[.42,.13,.065][c]
    }
   }
  }
@@ -4322,9 +4372,10 @@ function* compute25(A,W,H,active,res,cache,accel=false){
   if(!resultG1)return yield* compute25(A,W,H,active,res,cache,false)
   for(let c=0;c<3;c++)maps[c+3].set(resultG1.subarray(c*w*h,(c+1)*w*h))
  }
+ if(stripe)return {maps,w,h:stripe.rows,baseR2:stripe.base};
  skin38(maps,A,w,h,head18);
  balanceFace30(maps,A,w,h,head18,faceGain13);
- if(A.maps){const light14=maps.slice(0,8);yield* soften37(light14,A,w,h);yield* clothLightLE(light14,A,w,h)}
+ if(A.maps){const light14=maps.slice(0,8);yield* soften37(light14,A,w,h);yield* clothLightLE(light14,A,w,h,maps[hardIndexR4],maps[hardIndexR4+1])}
  return A[cache]={key,w,h,maps}
 }
 // Filter incident light only. Preserve texture and avoid crossing material boundaries.
@@ -4359,13 +4410,13 @@ function* featherHairLE(planes,mask,w,h){
   }
  }
 }
-function* clothLightLE(planes,A,w,h){
+function* clothLightLE(planes,A,w,h,weights=null,moments=null){
  if(!A.maps?.[2]||!A.hasPerson||h<3)return
  // Recursive vertical low-pass on illumination. Stop diffusion at source edges.
  const n=w*h,gate=new Float32Array(n),link=new Float32Array(n),tmp=new Float32Array(n)
  const prev=new Float32Array(w),guide=A.softLE?.guide
- const radius=Math.max(1,Math.min(20,Math.max(w,h)*.009))
- const falloff=Math.exp(-1/radius)
+ const sharpR4=weights?new Float32Array(n):null;
+ const radiusR4=Math.max(w,h)*.009;
  let any=false
  for(let i=0;i<n;i++){
   if(!(i&32767))yield
@@ -4373,6 +4424,9 @@ function* clothLightLE(planes,A,w,h){
   const cloth=w===A.w&&h===A.h?A.maps[2][i]:interpolate(A.maps,A.w,A.h,w,h,x,y,2)
   if(cloth<=.08)continue
   const v=guide?interpolate(guide,A.w,A.h,w,h,x,y,0):0
+  const gainR4=weights?Math.max(0,signedGainR5(localHardR4(weights[i],moments[i]))):0;
+  if(sharpR4)sharpR4[i]=gainR4;
+  const falloff=Math.exp(-1/clip(radiusR4*(1-.52*gainR4),1,20));
   gate[i]=smooth(.08,.8,cloth)
   if(y&&gate[i-w]){
    const edge=(v-prev[x])/24
@@ -4392,7 +4446,7 @@ function* clothLightLE(planes,A,w,h){
    if(!(i&65535))yield
    if(!gate[i])continue
    if(i+w<n&&link[i+w])tmp[i]+=link[i+w]*(tmp[i+w]-tmp[i])
-   a[i]+=strength*gate[i]*(tmp[i]-a[i])
+   a[i]+=Math.min(1,strength*(1-.62*(sharpR4?sharpR4[i]:0))*gate[i])*(tmp[i]-a[i])
   }
  }
 }
@@ -5331,13 +5385,171 @@ function* bounce40(A,F,W,H){
  }
  return A.bounce40={w,h,F,key,source:A.maps,maps,hi:[hi]}
 }
-function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=false,frameG1=null,presentG2=null){
+// Estimate signed relief in image space. Keep albedo transitions out of
+// the normal estimate by rejecting large colour and luminance steps.
+function describeStudio7(d,w,h,x,y,b){
+ let sum=0,sum2=0,red=0,blue=0,rangeLo=255,rangeHi=0,hist=0,xx=0,yy=0,xy=0,ed=0,curv=0,d2=0,d4=0,d8=0,peak=0,colors=0;
+ const patch=new Float32Array(256);
+ for(let j=0;j<16;j++){
+  const row=Math.min(h-1,Math.max(0,y+j-8))*w;
+  for(let i=0;i<16;i++){
+   const p=(row+Math.min(w-1,Math.max(0,x+i-8)))*b,k=j*16+i;
+   const r=d[p],g=d[p+1],a=d[p+2],v=.213*r+.715*g+.072*a;
+   sum+=v;sum2+=v*v;patch[k]=v;red+=r-g;blue+=a-g;colors+=Math.abs(r-g)+Math.abs(a-g);
+   rangeLo=Math.min(rangeLo,v);rangeHi=Math.max(rangeHi,v);
+   if(i>=8)d8+=Math.abs(v-patch[k-8]);
+   if(j>=8)d8+=Math.abs(v-patch[k-128]);
+   if(i>=4)d4+=Math.abs(v-patch[k-4]);
+   if(j>=4)d4+=Math.abs(v-patch[k-64]);
+   if(i>=2)d2+=Math.abs(v-patch[k-2]);
+   if(j>=2)d2+=Math.abs(v-patch[k-32]);
+   if(i&&j){
+    const u=v-patch[k-1],t=v-patch[k-16];
+    xx+=u*u;yy+=t*t;xy+=u*t;ed+=Math.abs(u)+Math.abs(t);
+    curv+=Math.abs(v-patch[k-1]-patch[k-16]+patch[k-17]);peak=Math.max(peak,Math.abs(u),Math.abs(t))
+   }
+  }
+ }
+ const m=sum/256,s=Math.sqrt(Math.max(0,sum2/256-m*m)),u=s+2,Z=256*(m+32);
+ for(let i=0;i<256;i++)hist+=+(patch[i]>m+.8*u);
+ return [m/255,red/Z,blue/Z,colors/Z,s/(m+20),(m-rangeLo)/u,(rangeHi-m)/u,hist/256,ed/450/u,curv/225/u,d2/448/u,d4/384/u,d8/256/u,Math.hypot(xx-yy,2*xy)/(xx+yy+120),peak/u,Math.log(1+s)]
+}
+
+// KTH-TIPS / KTH-TIPS2-b, KTH CVAP. NASA studio portraits via Wikimedia Commons.
+// RoboCloth (Li, Qin, Di Sario, Rebain & Tagliasacchi), CC BY 4.0,
+// https://huggingface.co/datasets/theialab/RoboCloth-assets
+// Derived weights from local texture samples and tonal distributions.
+const studioWeights7={"mean":[0.4316225898207322,0.0670948065104969,-0.06386259079457982,0.2883940140843528,0.17484989452351582,2.147853886981567,2.330806398808227,0.17738174912615895,0.5459828931265449,0.5370007787639036,0.7379893251987193,0.8531854970193015,0.9486176906809423,0.4197760680545643,2.67614018282,2.8790176663378437],"std":[0.17366768354790937,0.20172057725683976,0.1738086987878976,0.2571303042419324,0.13460415942713116,0.68786317933643,0.7866511910049298,0.050610699376677296,0.22214733685732663,0.3115168309745647,0.22692912878087163,0.1840265658961624,0.15395166141513464,0.18581823897846675,1.004702433863249,0.7016473244148734],"material":[[[[-0.299729,-0.047324,0.398536,0.441452,-0.202689,-0.083921,0.477143,0.01868,-0.324797,0.705826,-0.508794,-0.189032,-0.062062,0.072129,-0.122371,-0.280098],[-0.085828,0.471578,1.030395,-0.703249,-0.044482,0.007307,-0.044126,-0.00303,-0.257591,0.356392,-0.144316,-0.068074,0.037349,-0.263751,-0.121903,0.367229],[0.135682,-1.321418,-0.937964,-0.573475,-0.078097,0.008283,-0.416302,0.001058,-0.068349,0.297117,0.144738,-0.117513,-0.006534,0.01593,0.247439,0.032462],[0.645216,-0.04425,-0.591051,0.20242,-0.150852,0.149815,-0.040317,0.210858,0.261269,-0.150015,0.028366,0.047584,-0.161912,-0.434902,0.126568,0.27783],[0.09119,0.757704,-0.33568,-0.74742,-0.593855,-0.076659,0.479486,-0.250963,-0.42585,0.098605,0.067385,-0.110627,0.056636,0.047083,0.195965,0.196062],[0.413644,0.279978,-0.454608,-0.373124,-1.102581,0.013263,0.274072,0.154645,-0.083563,0.484365,0.473765,-0.151171,0.151651,-0.242057,-0.224485,0.323802],[-0.451765,-0.448836,-1.111544,-0.015127,0.282395,0.118194,0.148715,-0.417467,-0.312003,0.372473,0.209964,-0.036282,0.190826,-0.017708,-0.123687,-0.754455],[0.067684,-0.368143,-0.652419,0.657628,0.302178,-0.292493,-0.083068,-0.513839,-0.055887,0.002984,0.401422,-0.031157,0.004463,-0.109016,0.188318,0.641459],[0.498903,0.250391,-0.709133,-0.734678,0.525218,0.135268,0.141048,-0.011706,0.105649,0.248334,0.169849,0.068897,0.056244,0.033294,-0.035317,0.608598],[0.088665,-0.614034,-0.416371,-0.062714,-0.438156,0.319261,0.396105,0.009688,-0.402122,-0.831566,0.031414,0.432154,0.254961,-0.090297,-0.125466,0.228327],[-0.353601,0.164553,-0.036704,-0.234977,-1.038337,0.063626,-0.186323,-0.143924,0.206301,0.22551,0.522932,0.282002,0.126441,-0.336765,0.018359,-0.251922],[0.087937,0.354941,-0.092051,-0.091642,0.442846,0.089091,-0.276048,0.129202,-0.659526,0.434558,0.245588,0.1275,-0.134254,-0.821081,0.193503,0.08123],[-0.161186,0.414702,0.330341,0.002314,-0.392265,-0.288993,0.250778,-0.114256,0.326324,-0.030363,-0.416913,-0.552468,0.032272,-0.246937,-0.028434,-0.596045],[0.259432,-1.435222,-1.206129,-0.253036,-0.734426,0.275745,0.03276,0.125309,-0.066917,0.171494,0.07215,-0.118644,-0.106876,0.1921,-0.225953,-0.000143],[-0.059065,-0.135178,0.284297,0.247757,-0.479463,-0.06749,-0.13685,-0.116112,0.591585,0.162501,0.346344,-0.265965,-0.378741,-0.099012,-0.011253,0.118656],[0.193188,-0.650001,0.073534,0.17595,-0.440584,-0.136995,-0.068994,-0.135642,-0.096855,-0.017161,-0.655921,0.061176,0.032445,0.399118,-0.094938,0.037426],[-0.117385,-0.326199,1.007264,0.65672,-0.107013,-0.068646,0.212353,-0.04267,0.425316,0.02046,0.137039,-0.249175,0.252581,0.0002,0.076631,-0.28302],[-0.014118,0.350089,0.204249,-0.106742,-0.027654,-0.835636,0.00672,0.523815,0.200489,-0.276543,-0.067712,0.370271,-0.243176,0.073749,-0.128236,-0.124061],[0.071531,0.001376,-0.482432,0.164668,-0.124383,0.101709,-0.094465,0.018669,0.74549,0.267105,-0.237273,-0.106827,-0.158448,-0.029815,0.400183,0.268581],[0.041818,0.283264,0.548619,0.309418,-0.021185,0.007832,0.045012,0.14166,0.460712,-0.731008,0.709385,-0.036327,0.053562,-0.048932,-0.171623,0.290031],[0.52029,0.497147,-0.119577,-0.971461,0.02629,-0.232784,0.534289,-0.26745,0.773127,0.03816,0.326722,0.055142,-0.038454,0.124976,0.104652,0.399355],[-0.650186,-0.732035,-0.161743,0.347626,0.811017,-0.080092,-0.031236,-0.194611,-0.145946,-0.183623,0.256669,-0.100984,-0.123905,-0.253807,0.280762,-0.911491],[0.360977,-1.129572,-0.018108,-0.865563,-0.096312,-0.178116,0.151608,-0.157853,0.062076,0.469515,-0.46444,0.076376,0.150611,0.132156,0.220037,0.462219],[-0.248059,0.110921,-0.950307,0.022659,0.571616,-0.12227,0.265228,0.212623,0.338441,0.14183,-0.071007,-0.015078,0.118666,0.123907,0.039194,-0.201147],[-0.323088,0.709833,0.662049,-0.123343,-0.005506,0.164935,-0.114607,-0.114686,-0.192995,0.046882,0.085347,0.103502,0.083906,0.325119,0.187488,-0.52908],[0.482048,1.304157,0.444185,-0.757744,-0.487731,0.170966,-0.161991,0.092024,-0.104229,-0.100724,0.114683,0.265391,-0.232379,-0.287685,0.137079,0.202572],[-0.212021,-1.005,-0.773948,-0.488297,-0.267147,0.101294,0.173744,-0.032,-0.371466,-0.517269,0.329388,-0.097117,-0.18183,-0.158084,0.135383,-0.111866],[0.130061,-0.058269,1.884335,0.569384,0.254294,0.092172,0.196757,-0.132094,-0.41139,0.07516,-0.084211,0.280401,0.075373,0.021542,0.102071,0.007391],[-0.384463,0.112071,-0.712188,-0.218991,0.325407,0.096682,0.116418,0.054784,0.289912,0.065487,-0.036281,-0.223639,-0.298284,0.166664,-0.372994,-0.027285],[-0.058855,0.935698,0.147178,0.498782,0.005944,0.066595,-0.186081,0.053789,-0.444205,-0.599619,-0.21714,0.059951,0.115891,0.040101,0.204711,0.338978],[-0.429367,-0.337511,-0.532506,0.490928,0.284037,0.127514,-0.181096,0.194317,-0.410859,0.243574,0.149297,0.238734,0.13455,-0.187993,0.005713,-0.625312],[0.191957,-1.02017,-0.766356,0.113944,0.185922,0.172933,0.144084,0.11618,0.083637,-0.030481,0.051764,0.174264,-0.11416,-0.373927,0.21147,0.509436],[0.01892,0.923976,-0.988807,0.458945,0.034364,0.065453,-0.037228,-0.046421,0.420387,-0.436105,0.060679,0.032818,-0.053367,-0.039761,0.001358,-0.095864],[0.12549,1.492526,1.449527,-0.056772,-0.218387,0.024972,0.27721,0.049494,0.100983,0.140732,-0.042932,-0.111814,0.0849,0.101363,-0.172662,0.136379],[-0.085815,0.909936,-0.170803,-0.634111,-0.000396,0.688457,-0.370524,0.098845,0.296943,-0.067917,0.202447,0.125567,0.128824,0.314238,-0.067734,-0.174752],[-0.356695,0.292918,-0.460072,-0.240712,0.038665,-0.072,0.497489,-0.209403,0.345582,-0.150941,-0.543301,-0.266647,0.044819,0.429451,0.08615,-0.266325],[0.239235,-0.122941,-0.160966,0.069237,-0.990121,0.468551,-0.182324,-0.109574,-0.350361,-0.094022,-0.233372,-0.385717,-0.099125,0.150481,0.077042,-0.503042],[0.431201,0.920542,-0.716119,-0.277082,-0.618295,-0.089529,-0.32775,0.099804,-0.214811,-0.109987,0.140234,-0.161429,-0.278011,0.198794,-0.204397,-0.057094],[0.034501,-0.864994,0.647938,0.747353,0.376468,0.074941,0.125474,0.119999,0.256806,0.211797,-0.265424,0.0329,0.001927,-0.215468,-0.209127,-0.155],[-0.476406,1.08206,0.503548,0.006616,0.101231,0.161378,-0.073541,0.043881,0.443191,0.279991,0.117904,0.239457,0.022111,0.087208,0.080295,-0.282718]],[-0.36542,-0.162876,0.081416,0.530629,0.128731,0.012626,0.727161,-0.157777,0.056127,0.166406,-0.395325,0.056319,0.165314,-0.159672,0.699201,0.257484,0.554503,-0.148746,0.535526,0.283472,0.184103,-0.024369,-0.07413,0.265939,0.611327,0.090485,0.366154,0.175809,0.58213,0.169829,-0.073232,0.720028,0.798252,0.431502,0.215704,0.08018,-0.690331,0.478811,0.757284,-0.395271]],[[[0.627804,-0.076097,-0.142208,0.210376,0.554972,0.127458,-0.044022,0.448329,-0.200509,0.088839,0.574283,-0.664846,0.116707,0.086865,0.278657,-0.132578,0.240653,0.330711,-0.027393,0.39351,0.676736,-0.59716,-0.036504,-0.131545,0.008534,-0.430065,0.083111,0.107359,-0.094138,0.294099,0.334887,0.143171,0.441745,-0.103889,-0.35282,-0.236568,0.086836,-0.244952,-0.446822,0.438226],[-0.349121,0.233003,-0.272079,0.439308,0.056554,-0.370455,0.286859,0.183281,0.400302,0.563142,0.251896,-0.090968,0.215149,0.475327,-0.369956,-0.349109,0.525671,0.116969,0.174453,0.152072,0.480863,-0.361089,0.088559,0.258336,0.376571,0.155183,0.023425,-0.59221,0.379016,-0.281418,0.359947,-0.392308,0.13939,0.276496,-0.082914,-0.275867,-0.781243,-0.078404,0.041015,0.538552],[0.676589,0.286332,0.303325,0.125714,0.332062,0.308247,-0.285133,-0.180594,-0.34802,0.193669,0.472084,0.352521,0.288589,0.011738,0.39913,0.094404,-0.323246,0.307788,0.182416,-0.047427,-0.98832,-0.042786,0.16147,-0.193486,0.146391,0.065537,-0.117239,0.42867,-0.46299,0.615538,0.021725,0.307893,-0.097203,-0.013888,0.175569,-0.057328,0.191202,0.202069,0.244733,0.226265],[-0.537449,-0.151737,0.232265,0.235018,0.228136,0.005011,0.27382,0.211657,0.495004,-0.166343,-0.047098,0.014483,0.135487,-0.228999,-0.582896,-0.515236,-0.173121,0.087474,0.213224,-0.277001,0.447333,-0.290021,0.440043,0.251908,-0.28198,0.213125,-0.042883,-0.279562,-0.032352,0.208565,0.345384,-0.197293,-0.392075,-0.185757,0.50299,-0.072847,0.380506,0.353117,-0.115999,0.092755],[0.407334,0.129646,-0.657247,-0.353815,0.66767,0.593927,-0.323864,0.050226,-0.285811,-0.057869,0.154549,0.354591,-0.013268,-1.226613,0.1045,0.028168,-0.404966,0.197406,0.326529,0.112187,0.102139,0.151823,-0.231725,-0.046755,0.44884,0.437092,-0.340395,-0.005005,0.032916,0.515394,0.053943,-0.083646,-0.589279,0.790058,0.474201,0.110305,0.115227,0.171509,-0.411258,-0.063005],[0.369927,0.125615,0.005385,0.511291,-0.584607,-0.384598,-0.332625,0.400799,-0.159245,0.172946,-0.282559,-0.320685,-0.25162,-0.285959,0.257028,-0.089904,0.571814,-0.326084,0.639565,0.569044,-0.126167,0.126458,-0.434739,0.098219,0.241044,0.32084,0.11571,0.629271,0.455008,0.008465,-0.028183,0.475667,0.893386,-0.055061,-0.469952,-0.368269,0.126631,0.325158,0.661016,0.529208],[0.304016,-0.05446,0.286311,0.208148,0.152367,0.496607,0.085071,0.853028,0.498467,0.289888,-0.097014,0.383585,0.46857,0.144757,-0.049962,-0.002238,-0.318382,0.328904,-0.0971,-0.06934,-0.122946,0.208341,0.284069,0.35415,-0.07039,-0.383128,0.353572,-0.114527,-0.022617,0.149468,-0.12463,0.149643,-0.966167,-0.27651,-0.461178,0.327192,0.654221,0.082119,-0.188317,-0.176987],[0.549968,0.003635,-0.155144,0.045326,0.543001,0.916954,0.469065,0.215431,-0.294034,-0.229866,-0.165108,-0.377708,-0.425901,-0.382172,0.011341,-0.223354,0.061956,0.166593,0.206127,-0.180216,-0.125079,0.074415,-0.721419,-0.148673,0.180991,-0.074069,0.412145,-1.183302,0.316334,0.20453,0.384878,0.492095,0.43776,-0.376167,0.186285,-0.077339,0.602458,0.691302,-0.083125,0.273827],[-0.161965,0.457482,-0.462827,-0.269394,0.092842,0.189018,0.651863,-0.802098,-0.06228,-0.101601,-0.110449,0.353881,0.173483,0.575139,0.061525,0.118903,-0.037944,-0.051911,-0.098549,-0.294847,0.264714,0.006345,-0.504449,0.20057,0.125379,0.450777,-0.404667,0.092733,0.519668,-0.307043,0.418192,-0.375857,0.094008,0.72444,0.175598,0.206974,0.124604,0.423415,0.075119,-0.076227],[0.072554,0.74276,-0.032745,0.075634,-0.133726,0.883342,0.128555,0.158556,-0.414488,-0.493757,0.328847,0.01471,0.293075,0.779772,0.171809,0.544509,0.186776,0.329529,-0.391701,0.732715,0.046476,0.38347,1.121661,-0.645012,0.259353,-0.520756,-0.11418,0.521092,-0.437386,-0.799448,-0.176512,-0.504365,0.27454,-0.52337,0.036615,0.145124,0.541433,0.1205,0.173701,0.329547],[-0.279219,0.005814,0.603835,-0.393985,0.14607,-0.234718,-0.626583,0.032761,0.356652,-0.095446,0.853039,0.336328,0.141595,0.375107,0.1651,-0.167475,0.178327,-0.405369,-0.019127,-0.341689,-0.136958,-1.022058,0.180254,-0.133988,0.201194,0.17945,0.140587,0.968856,-0.232595,0.013998,-0.246044,-0.140029,-0.446056,0.501471,0.054638,-0.147026,0.530593,0.386442,0.197187,-0.677232],[-0.188326,-0.505778,0.566009,-0.180072,-0.276925,-0.187499,0.676566,0.036447,0.50953,0.112796,-0.567067,0.260145,0.204408,-0.291409,-0.452391,-0.221985,-0.35677,-0.163374,0.286332,-0.031478,0.009942,0.491949,0.128895,0.272277,0.073267,0.05947,-0.292349,-0.622755,0.411426,-0.137173,0.278037,0.166587,0.142017,0.053187,-0.162556,0.072126,0.364197,0.462227,0.288357,-0.241987],[-0.686194,0.311852,-0.15508,-0.276013,0.393368,0.019496,0.47954,-0.293819,-0.249712,-0.404527,-0.136617,0.175683,0.51485,0.140506,-0.307419,-0.254495,-0.360503,-0.249716,-0.335692,-0.343205,0.290839,0.265235,0.347657,0.310398,-0.185635,0.7503,-0.40865,-0.405715,0.240248,-0.263121,0.377591,-1.264105,0.158648,0.131292,-0.143616,0.159463,0.178063,0.374465,-0.494136,0.325589],[0.903808,0.13217,-0.368764,0.368219,0.183943,0.561952,0.067638,0.365088,-0.040743,0.489801,0.368788,-0.279271,0.095038,-0.209638,0.310287,-0.154644,-0.424615,-0.452143,0.087578,0.237587,-0.121077,-0.321583,-0.186607,-0.514265,0.121114,0.364304,-0.11632,0.019991,-0.317769,0.045249,0.21239,0.57776,0.10706,-0.031954,0.312247,-0.204806,0.369156,0.133717,-0.529369,0.477371],[0.06606,0.397802,-0.205616,0.333435,0.545005,0.297332,0.363984,0.008785,0.205588,0.386104,-0.022445,-0.042895,0.169491,0.376328,0.474115,0.162033,0.189214,-0.563086,0.064492,0.214389,0.404564,-0.548996,0.200649,-0.469799,-0.038521,0.196286,0.534719,-0.155848,-0.086957,-0.039215,0.110871,0.10358,0.194265,-0.320251,0.656729,-0.411184,0.205962,-0.071576,-0.729353,0.12835],[-0.026188,0.138673,-0.510527,0.171611,-0.336592,-0.368984,-0.80827,0.018036,0.26345,0.215214,-0.181763,-0.40431,0.357986,-0.251425,0.512507,0.559208,0.472471,-0.047167,0.174024,0.734893,0.000531,0.333106,0.1604,-0.080079,0.238874,0.255622,-0.127278,0.665015,0.220472,-0.186964,-0.520462,0.148007,0.684516,0.601015,-0.095264,-0.151588,0.101053,-0.04798,-0.005675,0.399135],[-0.121295,-0.095604,0.165778,0.44657,-0.279007,-0.073384,-0.137942,0.196709,0.01976,0.095197,-0.08007,0.228911,0.147114,0.649383,0.280313,0.367827,-0.115776,0.167638,0.048385,0.593277,0.042607,-0.373747,0.59994,0.115845,-0.587943,-0.151909,0.614261,0.082244,0.182279,-0.155956,-0.525993,0.210955,0.572355,-0.569265,0.143773,0.262252,0.269792,-0.618204,-0.232203,-0.212957],[-0.296228,0.231586,-0.07029,0.008141,0.374774,-0.58583,0.131963,-0.195666,0.540196,-0.385496,-0.222065,0.345506,0.312716,0.494105,-0.287579,0.147945,-0.432537,0.403336,0.189762,-0.188374,-0.279442,-0.34023,-0.1299,0.451163,-0.008076,0.088872,0.170558,-0.11512,0.127962,0.505231,0.001332,-0.228772,0.082071,0.090274,0.684216,0.243688,-0.196455,-0.122775,0.032184,0.08742],[-0.119011,-0.029353,0.519789,0.139299,-0.580784,-0.036665,-0.426167,-0.201881,-0.241165,-0.622026,-0.573487,-0.323451,-0.482985,-0.135138,0.416592,0.24457,0.653264,-0.289772,0.075553,0.375001,-0.025971,-0.094035,0.246123,0.3051,0.184788,0.441243,0.76953,0.227169,0.261906,-0.265441,-0.536503,0.369874,0.530676,-0.341055,-0.312256,0.182817,0.177431,-0.218879,0.757423,-0.569879],[-0.408724,-0.267573,0.566689,0.498168,-0.227189,-0.012721,0.320096,0.283668,0.109995,0.557026,-0.196134,0.25378,-0.238435,0.20932,0.243342,0.002953,0.116455,0.250398,0.067022,-0.162352,-0.079717,0.201759,0.407992,0.134936,-0.384235,-0.562187,0.607638,-0.36481,-0.011942,-0.079798,-0.384398,0.103495,0.03246,-1.315779,0.112555,0.415336,0.355745,-0.126492,0.066457,-0.546102],[-0.055948,0.173956,-0.158464,-0.151928,0.597503,-0.061755,-0.144846,-0.031921,0.088664,-0.546627,0.132185,0.60739,0.309976,0.079895,-0.047368,0.416487,-0.5224,0.063329,-0.337128,-0.138227,-0.384825,0.493074,0.256171,0.087954,0.432507,0.43927,-0.76778,-0.0536,-0.256417,0.269352,0.073889,-0.383397,-0.094882,0.079985,0.234699,0.09328,0.277284,0.082479,0.503838,0.38999],[-0.335299,0.60801,-0.509873,0.044339,0.354349,0.477828,-0.392696,-0.395199,0.06805,-0.212625,0.196846,0.28409,0.118939,-0.586827,-0.065745,-0.52975,-0.69927,-0.083996,-0.285089,-0.196711,0.291916,0.421487,0.217652,0.067196,0.447576,0.272504,-0.484007,-0.435615,0.22474,0.326537,-0.499075,0.014983,-0.553748,-0.011374,0.511917,-0.037742,0.407309,0.16576,-0.568241,-0.265524],[0.017309,0.17454,0.202165,0.027234,-0.483887,-0.387697,0.253209,-0.126597,0.089385,0.290127,-0.044751,0.077484,0.190959,0.002662,0.226704,0.03986,0.549203,-0.017317,-0.284967,0.223231,-0.147425,0.444375,0.444502,0.179168,0.474312,0.021013,0.0959,0.043112,0.184886,-0.272838,-0.191626,-0.166903,0.377049,0.340183,-0.140024,0.765334,0.019053,-0.178756,0.395231,0.110455],[0.135233,0.411145,-0.176209,-0.086283,0.667421,0.637129,-0.132973,-0.304153,0.260338,-0.362943,-0.05724,0.636803,-0.022287,-0.518213,0.224376,-0.166031,-0.38044,0.181366,-0.611248,-0.335532,0.300574,0.537205,-0.91719,0.250047,0.468303,0.661021,-0.811296,0.182751,0.081999,0.162474,-0.12719,-0.891553,-0.235499,0.848131,0.08913,-0.016235,0.452893,0.213182,-0.442768,0.447745]],[-0.319102,0.254115,-0.28163,0.309687,0.23648,0.027185,-0.033177,0.102636,0.636518,-0.634434,0.277234,0.271324,0.433877,-0.020468,0.232816,-0.490245,-0.218062,-0.081936,0.271222,-0.106216,0.192548,0.554683,0.343326,-0.437599]],[[[0.33515,-1.377766,0.463706,-0.286872,0.653148,-0.288807,0.274927,-0.200488,0.212074,-0.055035,-0.493645,-0.407175,-0.153575,0.629732,0.240797,-0.421177,-0.415878,0.275698,0.226198,-1.485292,0.183999,0.560291,-0.571797,0.490708],[-1.591667,0.719853,-0.983717,0.642786,-0.162691,-0.803943,-0.547384,-0.607388,0.934786,-1.300924,0.412301,0.677118,1.351292,-1.182784,-0.202989,-0.34998,-0.212057,0.605889,-1.397841,-0.515784,-0.153761,0.666831,0.080604,0.32651],[0.459424,0.273305,0.105182,-0.997151,-2.088014,0.664203,-1.034387,-0.61913,-0.087873,1.664623,-1.232816,-1.002376,-0.990205,-0.091179,0.463909,0.934177,1.084442,0.195647,0.370641,0.567668,0.085719,-0.779289,0.371559,1.533159],[-0.490148,0.045633,-0.306935,-0.197876,0.323483,0.66518,-0.096094,0.991662,0.379903,-0.627769,1.283667,0.606219,-0.777651,-0.044965,-0.656709,0.912613,-0.901438,-1.320011,0.915172,0.090387,-1.488398,-1.280243,0.494571,-1.882462],[0.060827,0.557771,0.349825,0.411682,-0.537761,-0.979656,0.936346,-0.329152,-0.650428,-0.70398,0.268683,-0.239016,-0.040031,-0.306033,-0.4689,-0.223527,0.36322,0.421391,-0.141121,0.899918,-0.174644,-0.914665,0.371385,0.575495],[0.857202,0.365931,0.055502,0.497625,0.246392,0.347689,0.255612,0.395264,-0.600819,-0.292538,-0.786206,-0.41338,0.236023,0.637767,0.584106,-1.872685,-0.671283,0.633319,-0.642865,-0.328396,0.472811,0.046959,-0.866454,-1.657153]],[-0.384397,0.448306,0.140284,0.54177,-0.221687,-0.286166]]],"response":[[[[0.044267,0.133264,0.141883,-0.02354,-0.102904,0.125757,0.115065,0.151684,-0.213288,0.214819,0.087483,-0.166118,-0.187983,0.007968,-0.09394,0.148868,0.038982,0.438238,-0.44475,-0.161587,0.387933,-0.185675],[-0.150724,0.049906,-0.124273,-0.130559,-0.15563,-0.042544,0.046238,-0.015177,0.042121,0.000323,-0.083201,-0.066391,-0.044232,-0.041609,-0.04163,-0.252232,0.272427,0.248069,0.059067,0.022582,0.1384,0.146477],[-0.01141,0.078477,0.006883,-0.074213,0.440281,-0.116068,0.060594,-0.004009,0.086034,-0.008309,-0.191647,4e-05,-0.046551,-0.040008,0.031289,0.052143,-0.180572,-0.296092,-0.299312,-0.457902,-0.380387,0.514419],[-0.242728,-0.085964,-0.222789,0.109006,0.194057,0.092769,-0.160625,0.055424,-0.230022,0.044206,-0.076303,0.122206,0.039649,0.108989,0.198322,0.154068,0.122022,0.225268,-0.462229,-0.146263,0.194884,0.12509],[0.077557,-0.081345,0.067047,0.109847,0.228222,-0.099433,-0.032295,0.176968,0.196867,0.065372,0.201228,0.351206,0.012796,-0.057333,-0.124677,-0.136937,0.026236,0.32004,-0.03468,0.108527,-0.235789,0.351223],[0.11788,0.060448,-0.025976,-0.027348,0.177013,-0.201908,-0.104004,0.004818,0.047561,-0.054045,0.169505,0.211966,0.000552,-0.084988,0.193647,0.110382,-0.040012,0.433436,-0.208952,0.468766,0.262309,0.213958],[-0.121385,-0.05184,-0.251793,0.131743,0.085878,0.01794,0.111293,0.110981,-0.013495,-0.058214,0.093717,-0.026264,-0.07051,-0.027699,-0.033474,0.081209,-0.06448,-0.082935,-0.256511,0.341668,0.377509,0.134606],[0.006982,-0.21201,-0.352225,-0.266047,0.110256,-0.145435,-0.004059,-0.059352,-0.058511,0.119573,-0.141174,0.16578,0.065811,-0.095758,0.126008,0.01998,-0.207218,0.124322,-0.414974,0.05944,0.140257,-0.415354],[-0.060319,0.001268,0.024507,-0.097214,0.061738,-0.446583,0.194407,0.023854,-0.125014,-0.131697,-0.042057,-0.120252,0.114719,-0.082752,0.105523,0.302015,-0.280767,0.062148,-0.079122,-0.004096,0.235982,-0.195395],[0.008461,-0.079688,-0.032846,0.005662,0.399219,0.013772,0.043254,0.129532,0.072514,0.057257,-0.136212,-0.051116,-0.004967,0.007101,-0.145523,0.306719,0.13954,0.297873,-0.036782,0.14821,0.129104,-0.100336],[-0.003942,-0.119749,0.229185,0.158875,0.262815,-0.000904,-0.16728,-0.003048,0.202831,-0.147052,0.191663,0.262168,0.189176,0.125182,0.065776,0.138542,0.329,0.172476,-0.095077,-0.225748,0.16143,0.029049],[-0.083133,0.118092,-0.322098,-0.002788,0.04764,-0.039252,0.105611,0.050626,-0.205975,0.15476,0.082463,0.132942,0.01712,0.102343,0.094442,-0.113226,0.199501,0.159821,-0.094696,-0.048796,-0.153484,0.125727],[-0.363004,0.168294,0.290722,0.188097,0.313954,-0.020944,0.141724,0.058288,0.088229,-0.081385,-0.191899,-0.022546,-0.173092,0.039677,-0.106503,0.187787,0.24332,0.088917,-0.115685,-0.356136,0.423691,-0.176611],[0.091958,0.044446,0.017338,-0.050466,0.341557,-0.277463,0.112429,0.109137,-0.014057,0.041551,-0.013901,0.002302,0.047916,-0.017958,0.021412,0.321245,-0.456547,0.096319,0.20627,0.303448,0.362936,-0.161555],[-0.069806,0.176388,-0.138352,-0.105772,0.217068,0.164005,0.288303,0.22213,-0.012317,-0.132435,0.114254,-0.051305,0.058768,-0.029243,-0.1442,-0.011864,-0.191651,0.333249,-0.086858,-0.123261,0.082128,-0.118091],[0.146191,-0.302607,0.067288,0.133894,0.202954,0.016501,-0.1769,-0.001237,0.212472,-0.180933,-0.005201,-0.172817,0.070647,-0.005785,0.082715,-0.252185,0.072475,0.596245,0.146917,0.185536,0.221867,0.22509],[-0.022309,0.121263,0.097712,-0.019096,-0.399709,-0.172422,-0.165144,0.21988,0.183717,-0.264533,0.175482,-0.097487,0.061373,0.149455,0.09232,0.097106,0.186156,0.201321,-0.070156,0.331934,-0.121117,-0.041442],[-0.031469,0.121347,0.149351,-0.036612,0.239591,0.029876,0.02815,0.008967,-0.07807,0.05766,-0.059888,-0.036375,-0.042951,0.049688,-0.049669,0.316891,0.194423,0.005428,0.289301,0.137757,0.389662,0.053679],[0.017087,0.337416,-0.045348,-0.300332,0.271721,0.190617,-0.002772,-0.171178,-0.10683,-0.126489,-0.005559,-0.066237,0.099594,-0.105831,0.022808,0.299856,0.029876,0.296163,-0.44523,0.060348,0.039922,-0.200444],[0.031075,-0.176133,0.177239,0.043729,-0.058813,-0.11609,0.083089,-0.056545,0.201064,-0.030223,0.01341,0.186673,0.190729,0.137214,0.038638,-0.019305,-0.250145,0.194362,-0.140362,0.102528,0.329347,-0.140609],[0.085156,-0.084366,-0.019526,0.039177,-0.994361,-0.021548,-0.034794,0.017431,0.021988,-0.024451,0.097091,0.027684,0.041626,0.016577,0.067387,-0.067829,-0.308684,0.049848,-0.120396,0.072869,-0.268751,0.141876],[0.024938,-0.125319,0.179829,0.127151,-0.135959,0.008018,-0.536918,-0.105322,-0.115832,0.022989,0.005677,-0.280278,0.162108,-0.213557,-0.110066,-0.234048,-0.010026,0.2274,-0.059321,-0.280018,0.085176,-0.061892],[-0.024792,0.009963,-0.098143,-0.111258,-0.12848,0.154664,-0.329317,0.039738,-0.051078,0.08099,0.042791,0.003647,0.016841,-0.127468,-0.222381,0.102318,-0.01952,-0.156279,0.178947,0.015205,-0.048749,0.306619],[-0.200061,0.093574,0.04625,0.057561,0.013675,0.010035,0.360674,0.191865,0.231042,-0.195845,0.079964,0.15706,-0.087026,0.065174,0.050813,0.240833,-0.154669,0.281803,0.350711,0.20584,0.134344,0.08649],[-0.029295,0.063499,0.082132,0.003302,-0.702936,-0.19259,0.325706,0.162009,0.236452,-0.002532,0.032851,0.222233,-0.038877,0.013978,-0.035378,0.187613,-0.065779,0.141723,0.07699,0.048865,0.126012,-0.246234],[-0.153161,-0.081276,-0.051696,0.02594,0.433132,0.231167,0.033015,-0.139737,-0.267256,0.187067,-0.048013,-0.14586,0.012904,-0.01142,-0.088971,0.083158,0.408791,0.257475,0.249405,-0.038379,0.010107,-0.091076],[0.117185,-0.25466,0.029348,0.203391,0.092858,-0.13822,-0.161556,-0.103484,-0.223803,0.173073,-0.04855,-0.15624,-0.154596,0.12251,0.158289,0.014489,0.01149,0.15464,0.22355,-0.077436,-0.069288,-0.112009],[-0.057377,-0.116921,0.038805,-0.05809,-0.102966,-0.299054,0.304394,0.077132,0.094754,0.043598,0.034429,-0.117116,-0.088057,-0.048234,-0.234819,-0.184863,-0.013975,-0.14444,0.034707,0.04995,0.372883,-0.166675]],[-0.217214,0.156894,-0.524734,-0.078971,0.167674,0.342488,-0.236119,-0.127835,0.186194,0.10918,-0.29749,0.347439,-0.225825,0.489551,0.480396,0.492303,-0.048219,0.545973,-0.109111,0.410057,0.507177,-0.26012,0.462303,0.052108,0.000187,0.188746,-0.374173,0.330842]],[[[0.194152,-0.20847,0.02608,-0.223836,-0.122261,0.100264,-0.017349,-0.271615,-0.002453,0.130899,0.07392,0.128679,-0.120789,0.10161,0.09377,0.190118,-0.044714,0.462231,0.122594,-0.116948,0.076691,0.072671,0.115578,-0.079325,-0.045536,-0.08576,-0.201691,0.028176],[0.010746,0.287309,0.342061,0.034371,0.164939,-0.204748,-0.243122,-0.15743,0.248867,0.047519,-0.027559,0.138376,0.117531,0.247096,-0.315642,0.113165,-0.072911,0.192233,-0.371469,-0.296086,0.328098,-0.044558,-0.18936,-0.049368,0.079933,-0.22244,-0.07069,0.23264],[0.023561,-0.002355,-0.4299,-0.248784,-0.127753,0.106185,0.03598,0.050164,0.119194,0.275844,-0.04196,0.154425,0.04138,0.168914,0.260653,0.152633,-0.120272,0.303685,0.04707,0.050217,0.025111,-0.01567,0.238524,0.00301,-0.221755,-0.205211,-0.150456,0.085537],[0.226898,-0.19205,-0.212815,0.151433,0.122211,0.0943,0.241877,0.026209,-0.019582,-0.232892,-0.002476,0.042131,0.017519,-0.096001,-0.291523,0.033701,0.214605,0.325371,-0.261859,-0.12679,-0.351927,0.128025,0.155154,-0.33751,-0.059434,0.143184,0.009298,-0.385547],[0.245773,0.099087,-0.45136,0.239141,0.213443,0.166835,-0.212424,-0.23197,-0.062317,0.156612,0.012047,0.25321,-0.188028,-0.010894,-0.186348,0.419509,0.092178,0.324273,0.26157,-0.191806,-0.413686,-0.103328,0.101443,0.168984,-0.060406,0.298673,0.057651,-0.247525],[-0.198686,-0.046621,-0.464545,-0.067198,-0.072466,0.128872,-0.16918,-0.123308,0.083257,-0.307547,-0.152938,0.137232,0.017608,0.072269,0.258771,0.074156,0.075348,0.351354,-0.07617,0.159249,0.019844,0.040855,0.141634,-0.082269,-0.09125,0.033428,-0.13448,-0.077294],[0.258147,0.399852,-0.037353,-0.322088,-0.125328,0.393487,-0.151567,-0.164856,0.286879,0.196222,0.066155,0.020816,0.161775,0.023428,-0.153682,-0.154016,-0.267552,0.043376,-0.026178,-0.005996,-0.298111,-0.442389,-0.282156,-0.048634,-0.169606,0.050264,0.163504,-0.151114],[0.182131,0.195061,-0.258284,0.098941,-0.063645,0.221841,0.192064,0.149897,-0.137024,0.146484,0.065449,-0.057795,-0.157293,-0.169409,0.214874,-0.062129,-0.092642,-0.123922,0.196628,0.108108,-0.169386,-0.175975,0.326909,0.082883,-0.07679,-0.051154,-0.181136,0.077475],[-0.198633,-0.015549,-0.042145,-0.002418,0.170019,0.060089,0.012478,-0.132614,-0.070939,-0.334289,-0.036153,-0.121261,0.171003,0.054516,0.081951,-0.192088,0.191572,-0.138766,-0.158837,0.134675,-0.426013,-0.026414,-0.078711,-0.014745,-0.127771,-0.301655,0.095899,0.034227],[-0.201077,0.037302,-0.113809,-0.085336,-0.095955,-0.008109,-0.01129,0.193079,-0.137931,0.11715,-0.214139,-0.173829,0.00544,0.064414,-0.040484,0.151385,-0.00132,-0.159839,-0.05571,0.117832,-0.157786,-0.280664,0.020116,-0.079771,0.185558,0.157011,0.199245,-0.297874],[0.08027,0.047921,-0.080081,-0.125109,0.011062,0.203688,-0.017769,0.177199,0.037135,0.159,-0.334937,0.001285,0.159427,-0.336146,0.1088,0.102225,-0.072437,-0.113932,-0.389079,-0.000245,-0.27597,-0.069935,-0.136376,-0.368325,0.138217,0.352637,-0.172906,-0.150224],[0.174539,0.237007,-0.544539,-0.199879,0.216722,0.043546,0.09058,0.262338,-0.009043,-0.057914,-0.159598,0.137259,0.253278,0.371437,0.040408,0.285627,-0.39193,0.374226,0.155871,0.160852,-0.133997,-0.252139,-0.262672,0.226887,-0.369956,0.083993,-0.143909,0.313148],[-0.118763,-0.07468,0.151251,0.004337,0.056039,0.02475,-0.35462,-0.111025,0.142323,0.018962,0.112437,-0.189592,-0.092645,-0.057513,0.199076,0.008017,0.265897,-0.337283,0.129521,-0.241152,0.277857,0.070955,0.095144,0.133971,-0.017214,0.224027,-0.209412,-0.148134],[-0.120614,0.159055,0.078565,-0.307862,-0.023781,0.031192,0.143328,0.038021,0.09599,-0.288951,-0.292185,-0.112415,-0.078921,-0.23071,0.151368,0.142474,0.050326,0.222535,0.139182,-0.296454,-0.088632,0.052922,-0.233099,0.160308,-0.025212,-0.277118,0.087276,-0.25613],[0.003492,-0.077621,-0.000442,0.010321,-0.020765,0.168155,-0.011701,-0.122958,0.238816,-0.222073,0.041522,-0.044855,0.005368,0.000639,-0.062726,-0.049401,0.050508,-0.147211,-0.12512,-0.052446,-0.080238,-0.000637,-0.000418,-0.108357,-0.038522,-0.051091,-0.005539,0.033432],[-0.217046,-0.099061,-0.089558,0.203506,-0.180001,-0.007053,0.22877,-0.044749,-0.28889,-0.070074,0.01644,-0.196785,-0.208666,0.125351,0.041611,0.172146,-0.112188,0.130125,0.114317,-0.365957,-0.211216,-0.065979,-0.285008,-0.304645,-0.026824,-0.260036,0.036437,0.192786]],[0.327611,-0.035357,0.23309,0.220863,-0.11822,0.227087,-0.083214,0.125393,0.585908,0.118762,0.328321,-0.268171,-0.172033,-0.272312,-0.148882,0.137092]],[[[-0.033709,-0.00072,-0.072959,-0.351626,0.138863,0.467239,0.593625,0.112184,0.094446,-0.175272,0.474753,0.398249,-0.255242,-0.387685,-0.374294,-0.304629],[0.388008,-0.200281,-0.294955,0.14334,0.156086,0.114234,-0.165987,0.213992,-0.147212,-0.088984,0.080307,0.251937,-0.168259,-0.350758,0.178412,0.114786],[0.075058,0.020876,0.253164,-0.476232,0.257398,0.101889,-0.151372,-0.008863,0.474631,-0.112488,0.61362,0.320969,-0.297359,0.212679,0.369498,-0.207072],[-0.039836,-0.422874,0.457,0.236117,0.306404,-0.301553,-0.219711,-0.2261,0.178103,-0.523512,0.343783,0.158189,-0.250895,0.237281,-0.23714,0.003336]],[0.013592,0.231972,-0.251828,0.250178]]]};
+const studioCache7=new WeakMap();
+const namesStudio7=['皮肤','毛发','细织物','粗织物','金属样反光','粗糙哑光'];
+const colorsStudio7=[[242,152,111],[170,122,231],[76,202,201],[91,145,232],[251,202,82],[132,179,92]];
+function passStudio7(layers,input){
+ for(let k=0;k<layers.length;k++){
+  const [rows,bias]=layers[k],dst=new Float32Array(rows.length);
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i];let sum=bias[i];
+   for(let j=0;j<row.length;j++)sum+=row[j]*input[j];
+   dst[i]=k===layers.length-1?sum:Math.max(sum,0)
+  }
+  input=dst
+ }
+ return input
+}
+function analyzeStudio7(A){
+ const key=A.base40,old=studioCache7.get(key);
+ if(old&&old.ref===A.maps&&old.rev===A.lower?.rev)return old;
+ const w=Math.max(1,Math.ceil(A.w/8)),h=Math.max(1,Math.ceil(A.h/8)),n=w*h;
+ const data=ctx(key).getImageData(0,0,A.w,A.h).data,W=studioWeights7;
+ const features=new Float32Array(22),P=Array.from({length:6},()=>new Float32Array(n)),M=[new Float32Array(n),new Float32Array(n)];
+ for(let i=0;i<n;i++){
+  const x=Math.floor((i%w+.5)*A.w/w),y=Math.floor(((i/w|0)+.5)*A.h/h),q=y*A.w+x;
+  const f=describeStudio7(data,A.w,A.h,x,y,4);
+  for(let j=0;j<16;j++)features[j]=clip((f[j]-W.mean[j])/W.std[j],-4,4);
+  const logits=passStudio7(W.material,features),mx=Math.max(...logits);
+  let den=0;
+  for(let j=0;j<6;j++){logits[j]=Math.exp((logits[j]-mx)/1.32);den+=logits[j]}
+  const skin=clip(A.maps?.[1]?.[q]||0),hair=clip(A.maps?.[3]?.[q]||0),cloth=clip(A.maps?.[2]?.[q]||0);
+  const strong=clip(skin+hair),prior=[.035+.88*skin,.025+.87*hair,.28+.22*cloth,.19+.17*cloth,.16,.23];
+  let norm=0;
+  for(let j=0;j<6;j++){
+   const semantic=j<2?(.06+1.6*(j?hair:skin)):((1-.93*strong)*(j<4?1+cloth:1-.62*cloth));
+   norm+=P[j][i]=logits[j]/den*semantic+.24*prior[j]+(j===0?skin:j===1?hair:0)*1.6
+  }
+  for(let j=0;j<6;j++)features[j+16]=P[j][i]/=norm;
+  const out=passStudio7(W.response,features);
+  const peak=clip(out[0]*.5),depth=clip(out[1]*.5),brightArea=clip(out[2]*.5),darkArea=clip(out[3]*.5);
+  const certainty=smooth(.28,.75,Math.max(...features.subarray(16))),trust=(.25+.75*certainty)*smooth(.008,.055,f[4])*(1-.72*skin);
+  const fine=P[2][i],coarse=P[3][i],metal=P[4][i],matte=P[5][i];
+  M[0][i]=trust*clip(.72*(peak-.33)-.32*(brightArea-.25)+.38*metal+.06*fine-.22*matte-.14*coarse,-.45,.55);
+  M[1][i]=trust*clip(.63*(depth-.28)+.26*(darkArea-.26)+.16*coarse+.09*hair-.10*skin,-.24,.36)
+ }
+ const smoothMap=p=>{const b=blur(p,w,h,1);for(let i=0;i<n;i++)p[i]=.56*p[i]+.44*b[i];return p};
+ P.forEach(smoothMap);M.forEach(smoothMap);
+ const planes=M.map((m,k)=>{
+  const p=new Float32Array(A.w*A.h);
+  for(let j=0;j<p.length;j++)p[j]=interpolate(M,w,h,A.w,A.h,j%A.w,j/A.w|0,k);
+  return p
+ });
+ const result={w,h,P,planes,ref:A.maps,rev:A.lower?.rev};
+ studioCache7.set(key,result);return result
+}
+function labelStudio7(S,i){
+ let c=0;for(let j=1;j<6;j++)if(S.P[j][i]>S.P[c][i])c=j;
+ return S.P[c][i]<.42?-1:c
+}
+function showStudio7(A){
+ const S=analyzeStudio7(A),d=new ImageData(raw.data.slice(),raw.width,raw.height);
+ for(let y=0;y<d.height;y++)for(let x=0;x<d.width;x++){
+  const i=Math.floor(y*S.h/d.height)*S.w+Math.floor(x*S.w/d.width),c=labelStudio7(S,i),p=(y*d.width+x)*4;
+  const color=c<0?[132,132,132]:colorsStudio7[c];
+  for(let j=0;j<3;j++)d.data[p+j]=.28*d.data[p+j]+.72*color[j]
+ }
+ ctx($('view')).putImageData(d,0,0);
+ $('msg').textContent='材质估计 · 移动指针或点按照片查看局部判断 · 灰色表示不确定'
+}
+
+const foldCache7=new WeakMap();
+function foldField7(A){
+ const key=A.base40;
+ if(foldCache7.has(key))return foldCache7.get(key);
+ const {w,h}=A,n=w*h,d=ctx(key).getImageData(0,0,w,h).data;
+ const lum=new Float32Array(n),red=new Float32Array(n),blue=new Float32Array(n);
+ const nx=new Float32Array(n),ny=new Float32Array(n),bend=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const r=d[4*i],g=d[4*i+1],b=d[4*i+2],v=.213*r+.715*g+.072*b;
+  lum[i]=Math.log(22+v);red[i]=(r-g)/(60+v);blue[i]=(b-g)/(60+v)
+ }
+ const span=Math.max(w,h)/1280;
+ for(const [size,strength] of [[3,.44],[9,.36],[22,.20]]){
+  const r=Math.max(1,Math.round(size*span)),m=blur(lum,w,h,Math.max(1,Math.round(r*.32)));
+  for(let y=r;y<h-r;y++)for(let x=r;x<w-r;x++){
+   const i=x+y*w,v=m[i];
+   let sx=0,sy=0,curve=0;
+   for(let k=0;k<2;k++){
+    const step=k?r*w:r,p=i-step,q=i+step;
+    const ca=Math.abs(red[p]-red[i])+Math.abs(blue[p]-blue[i]);
+    const cb=Math.abs(red[q]-red[i])+Math.abs(blue[q]-blue[i]);
+    const a=m[p]-v,b=m[q]-v;
+    const edge=Math.max(Math.abs(a),Math.abs(b));
+    const gate=(1-smooth(.18,.60,edge))/(1+14*(ca*ca+cb*cb));
+    const slope=(a-b)*gate;
+    if(k)sy=-slope;else sx=slope;
+    curve-=(a+b)*gate
+   }
+   const gain=strength*(1-smooth(.11,.40,Math.abs(lum[i]-v)));
+   nx[i]+=gain*sx;ny[i]+=gain*sy;bend[i]+=gain*curve
+  }
+ }
+ for(let i=0;i<n;i++){
+  const e=nx[i]*nx[i]+ny[i]*ny[i],gain=4.8/Math.sqrt(1+28*e);
+  nx[i]*=gain;ny[i]*=gain;bend[i]=clip(bend[i]*3.1,-1,1)
+ }
+ const planes=[nx,ny,bend];foldCache7.set(key,planes);return planes
+}
+function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=false,frameG1=null,presentG2=null,sourceTileR2=null){
  const remove=(100-val('keepLight'))/100,ex=val('ex')/100,sh=val('sh')/100,hi=val('hi')/100,k=val('amount16')*.0027,rim=val('rim')*.003,zone=$('zone').selectedIndex;
+ // Restrict final highlight protection to backlit strands.
+ let rearPowerBL=0,totalPowerBL=0;
+ for(const lampBL of lamps)if(lampBL.on&&lampBL.power){
+  const pBL=fixture(lampBL,A).p;
+  const powerBL=lampBL.power/(.12+lampBL.dist*lampBL.dist);
+  totalPowerBL+=powerBL;rearPowerBL+=powerBL*smooth(.015,.55,-pBL[2]/lampBL.dist)
+ }
+ const fiberPowerR2=+!!(!draft25&&!probe&&A.texture);
+ const sourceR2=sourceTileR2||frameG1;
+ const guideR3=sourceR2?.clean||(fiberPowerR2>0&&A.priorR3&&lamps.some(l=>l.on&&l.power)&&!top&&data.length===4*w*fullH?previewGuideR3(A,data,w,fullH):null);
+ const pixelR2=guideR3?.data||sourceR2?.frame.data||data,offsetR2=sourceR2?.lo||0;
+ function lumR2(p){const k=p*4;return (.2126*pixelR2[k]+.7152*pixelR2[k+1]+.0722*pixelR2[k+2])/255}
+ const rearBL=rearPowerBL/Math.max(.0001,totalPowerBL);
+ const studioGain7=1;
+ const studioPlanes7=studioGain7&&A.base40&&lamps.some(l=>l.on&&l.power)?analyzeStudio7(A).planes:null;
+ const foldPower7=1;
+ const foldPlanes7=foldPower7&&A.base40&&A.texture&&lamps.some(l=>l.on&&l.power)?foldField7(A):null;
  update253(A);if(zone&&(!A.maps||zone===5&&!A.lower?.valid))return;
  if(asyncG1&&!probe&&!layer&&gpuStage1.enabled()){
   try{
    const shadow=shadows11(),reach4=reach19(A)
-   const params={gainPlane:quality27()?2:0,values:[zone,A.hasPerson&&A.maps?val('env251')/100:1,remove,intrinsicMixLE(),val('lc31')/100,val('fire31')/100,val('clip31')/100,val('spec38')/100,val('fill38')/100,ex,sh,hi,rim,shadow[5],shadow[8],shadow[7],shadow[10],A.softLE?.gain&&zone!==2?val('softKeyLE')/100:0,A.softLE?.rear||0,0,$('natural191').checked?1:1.15]}
+   const params={guideR3,nativeR2:!!sourceTileR2,fiberPowerR2,rearBL,studioGain7,studioPlanes7,foldPower7,foldPlanes7,gainPlane:quality27()?2:0,values:[zone,A.hasPerson&&A.maps?val('env251')/100:1,remove,intrinsicMixLE(),val('lc31')/100,val('fire31')/100,val('clip31')/100,val('spec38')/100,val('fill38')/100,ex,sh,hi,rim,shadow[5],shadow[8],shadow[7],shadow[10],A.softLE?.gain&&zone!==2?val('softKeyLE')/100:0,A.softLE?.rear||0,0,$('natural191').checked?1:1.15]}
    const angle=val('angle16')*Math.PI/180
    const plan=gpuStage1.snapshot4(A,w,fullH,k,Math.cos(angle),Math.sin(angle),params)
    if(plan){
@@ -5348,14 +5560,17 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
    }
   }catch(err){console.warn('GPU-7 CPU fallback',err);asyncG1=false}
  }
- const F=probe?probe.F:yield* field(A,w,fullH,asyncG1&&gpuStage1.enabled()),reach=reach19(A);
+ let F=probe?probe.F:yield* field(A,w,fullH,asyncG1&&gpuStage1.enabled()),reach=reach19(A);
  let micro14map=!probe&&F?.maps[12]&&A.headsCPU3===18?(tile14||A.texture):null
  const B=!probe&&(layer||($('sss38').checked&&val('spill40')))?yield* bounce40(A,F,w,fullH):null;
  const soft=F&&A.softLE?.gain&&zone!==2?val('softKeyLE')/100:0;
  if(!(soft||remove||ex||sh||hi||k||rim||F||B))return;
  const a=val('angle16')*Math.PI/180,u=Math.cos(a),v=Math.sin(a),env=val('env251')/100;
  const shadow42=shadows11(),fill38=val('fill38')/100,cap38=val('spec38')/100;const contrast31=val('lc31')/100,fire31=val('fire31')/100,spill31=val('clip31')/100;
- if(asyncG1&&!probe&&!layer&&F&&zone!==5&&!k&&gpuStage1.enabled()){
+ if(sourceTileR2&&F&&!probe){
+  F=yield* compute25(A,w,fullH,lamps.filter(l=>l.on&&l.power),Math.max(w,fullH),null,false,{top,rows:data.length/(4*w),base:F});
+ }
+ if(!sourceTileR2&&!fiberPowerR2&&!rearBL&&!studioPlanes7&&!foldPlanes7&&asyncG1&&!probe&&!layer&&F&&zone!==5&&!k&&gpuStage1.enabled()){
   const params={gainPlane:quality27()?2:0,values:[zone,A.hasPerson&&A.maps?env:1,remove,intrinsicMixLE(),contrast31,fire31,spill31,cap38,fill38,ex,sh,hi,rim,shadow42[5],shadow42[8],shadow42[7],shadow42[10],soft,A.softLE?.rear||0,+!!micro14map,$('natural191').checked?1:1.15]}
   let doneG1=false
   yield gpuStage1.draw({A,F,B,w,top,fullH,data,reach,params,present:presentG2,tile:frameG1,draft:draft25,id:preview256}).then(ok=>{doneG1=ok})
@@ -5363,14 +5578,21 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
  }
  if(frameG1){
   let errorG1
-  yield cpuTexture(frameG1.frame).then(t=>{tile14=micro14map=t.map(p=>p.subarray(frameG1.lo,frameG1.hi))},e=>{errorG1=e})
+  yield cpuTexture(frameG1.clean||frameG1.frame).then(t=>{tile14=micro14map=t.map(p=>p.subarray(frameG1.lo,frameG1.hi))},e=>{errorG1=e})
   if(errorG1)throw errorG1
  }
  const work=new Float32Array(data),rgb=new Float32Array(3),natural=$('natural191').checked;
  const gainPlane=quality27()?2:0,splitMix=intrinsicMixLE();
  for(let i=0,j=0;i<data.length;i+=4,j++){
   if(!(j&1023))yield;
-  const x=j%w,y=top+Math.floor(j/w),sample=(m,t,n=0)=>t===A?atFast(m[n]):interpolate(m,t.w,t.h,w,fullH,x,y,n);
+  const x=j%w,y=top+Math.floor(j/w),sample=(m,t,n=0)=>{
+   if(t===A)return atFast(m[n]);
+   const base=t.baseR2;
+   if(!base)return interpolate(m,t.w,t.h,w,fullH,x,y,n);
+   const direct=m[n][j];
+   if(n>=6)return direct;
+   return direct+(interpolate(base.maps,base.w,base.h,w,fullH,x,y,n)-direct)*(n<3?.24:.08);
+  };
   const ux=clip((x+.5)*A.w/w-.5,0,A.w-1),vy=clip((y+.5)*A.h/fullH-.5,0,A.h-1)
   const ix=Math.floor(ux),iy=Math.floor(vy),left=iy*A.w+ix,right=ix+1<A.w?left+1:left,stride=iy+1<A.h?A.w:0
   function atFast(m){
@@ -5399,7 +5621,12 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
   const density42=shadow42[5]+face38*(shadow42[8]-shadow42[5]),lift42=shadow42[7]+face38*(shadow42[10]-shadow42[7]);
   const cut37=((1-.78*fill38*face38)*contrast31*density42-lift42*1.55*(1-smooth(.15,.85,l)))*shade*(.88-.22*skin)*person*(.62+.38*smooth(.025,.29,l));
   const roughHD=sample(A.surfaceLE,A,0),clothHD=A.maps?.[2]?clip(sample(A.maps,A,2)):0;
-  const shadowLoss67=cut37*clip(1.08-.23*skin-.13*roughHD+.11*clothHD,.72,1.18)*(1-.42*person*smooth(.20,.79,peak)*(1-remove));
+  const planeR4=F?F.maps.length-2:0;
+  const hardR4=F?localHardR4(sample(F.maps,F,planeR4),sample(F.maps,F,planeR4+1)):.5;
+  const responseR4=signedGainR5(hardR4);
+  const studioHi7=studioPlanes7&&F?atFast(studioPlanes7[0])*studioGain7*responseR4:0;
+  const studioLo7=studioPlanes7&&F?atFast(studioPlanes7[1])*studioGain7*responseR4:0;
+  const shadowLoss67=cut37*(1+studioLo7)*clip(1.08-.23*skin-.13*roughHD+.11*clothHD,.72,1.18)*(1-.42*person*smooth(.20,.79,peak)*(1-remove));
   const fill=shadowLoss67<.58?1-shadowLoss67:.12+.30/(1+(shadowLoss67-.58)/.30);
   // Compress incident energy before multiplying by albedo to retain midtone detail.
   const preserve67=person*(1-remove),gain= gain67(peak,lit,skin,hair29);
@@ -5414,7 +5641,7 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
   const shadow67=1-.14*preserve67*smooth(.02,.57,shade)*(1-smooth(.12,.82,lit));
   const texture31=hair29?clip(sample(A.texture,A,2),-1,1):0;
   const cloth33=F?clothHD:0;
-  let key14=1,spec14=1
+  let key14=1,spec14=1,bounceFold7=1
   if(micro14map&&room>0&&hair29+cloth33>.025){
    const e14=sample(F.maps,F,12)
    if(e14>.00001){
@@ -5433,6 +5660,74 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
     spec14+=mask14*clip(align14*(.88*fiber14-.12*weave14)+slope14*(1.1+.74*fiber14)+crest14*(.44+.61*fiber14)-.46*cavity14,-.72,1.32)
    }
   }
+  if(foldPlanes7&&F&&room>0){
+   const dx7=atFast(foldPlanes7[0]),dy7=atFast(foldPlanes7[1]),bend7=atFast(foldPlanes7[2]);
+   const grain7=atFast(A.surfaceLE[1]),band7=atFast(A.texture[2]);
+   let directional7=0,fine7=0;
+   if(micro14map){
+    const e7=sample(F.maps,F,12);
+    if(e7>.00001){
+     const u7=sample(F.maps,F,8)/(e7+.008),v7=sample(F.maps,F,9)/(e7+.008);
+     directional7=dx7*u7+dy7*v7;
+     const fx7=tile14?tile14[3][j]:atFast(micro14map[3]),fy7=tile14?tile14[4][j]:atFast(micro14map[4]);
+     fine7=(fx7*u7+fy7*v7)/127;
+     if(tile14)fine7+=.38*tile14[2][j]
+    }
+   }
+   const material7=(.68+.28*cloth33+.23*hair29)*(1-.65*skin);
+   const amount7=foldPower7*Math.max(0,responseR4)*material7*smooth(.018,.13,l)*(1-.56*smooth(.86,1,l));
+   const shape7=clip(.66*directional7+.36*fine7+.34*bend7+.50*grain7+.17*band7,-.70,.63);
+   const trough7=clip(-.75*bend7-.9*grain7-.25*band7);
+   key14*=clip(1+amount7*(shape7-.24*trough7),.22,1.72);
+   spec14*=clip(1+amount7*(1.53*shape7-.47*trough7-.22-.15*roughHD),.08,2.15);
+   bounceFold7=clip(1+amount7*(.35*shape7-.46*trough7),.32,1.25)
+  }
+  if(studioPlanes7&&F){
+   const local7=clip(atFast(A.surfaceLE[1])*3+atFast(A.texture[2])*.45,-1,1);
+   spec14*=clip(1+studioHi7*(1+.46*local7),.35,1.85);
+   key14*=clip(1+.19*studioHi7*local7-studioLo7*(.18+.55*clip(shade)+.42*Math.max(0,-local7)),.64,1.35);
+   bounceFold7*=clip(1-.36*studioLo7,.80,1.18)
+  }
+  // Resolve directional scattering on the source grid after field filtering.
+  if(fiberPowerR2>0&&F?.maps[17]&&room>0&&hair29+cloth33>.035&&skin<.94&&x>=2&&x<w-2&&y>=2&&y<fullH-2){
+   const massR2=sample(F.maps,F,17);
+   if(massR2>.0001){
+    const invR2=1/(massR2+.006),pR2=j+offsetR2;
+    const leftR=lumR2(pR2-1),rightR=lumR2(pR2+1),upR=lumR2(pR2-w),downR=lumR2(pR2+w);
+    const ulR=lumR2(pR2-w-1),urR=lumR2(pR2-w+1),dlR=lumR2(pR2+w-1),drR=lumR2(pR2+w+1);
+    const gxR=(leftR-rightR)*.5+(ulR+dlR-urR-drR)*.25;
+    const gyR=(downR-upR)*.5+(dlR+drR-ulR-urR)*.25;
+    const centerR=lumR2(pR2),xxR=2*centerR-leftR-rightR,yyR=2*centerR-upR-downR,xyR=.5*(ulR+drR-urR-dlR);
+    const broadR=centerR-.25*(lumR2(pR2-2)+lumR2(pR2+2)+lumR2(pR2-2*w)+lumR2(pR2+2*w));
+    const contrastR=Math.max(Math.abs(gxR),Math.abs(gyR),Math.abs(xxR),Math.abs(yyR),Math.abs(broadR));
+    const gateR=smooth(.007,.045,contrastR)*(1-smooth(.21,.57,contrastR))*smooth(.018,.095,l)*(1-smooth(.86,.997,l));
+    if(gateR>0){
+     const axR=gxR*gxR-gyR*gyR+xxR*xxR-yyR*yyR,ayR=2*gxR*gyR+(xxR+yyR)*xyR;
+     const normR=1/Math.sqrt(.000002+axR*axR+ayR*ayR);
+     const tnR=tile14?tile14[0][j]:atFast(A.texture[0]),tbR=tile14?tile14[1][j]:atFast(A.texture[1]);
+     const axisR=.56*axR*normR+.44*tnR,axisY=.56*ayR*normR+.44*tbR;
+     const coherentR=clip(Math.hypot(axisR,axisY));
+     const alignR=clip((axisR*sample(F.maps,F,15)+axisY*sample(F.maps,F,16))*invR2,-1,1);
+     const gainR=1/(.047+.113*centerR);
+     const slopeR=clip((gxR*sample(F.maps,F,13)+gyR*sample(F.maps,F,14))*invR2*gainR,-1,1);
+     const ridgeR=clip((.33*(xxR+yyR)+.22*((xxR-yyR)*axisR+xyR*axisY)+.35*broadR)*gainR,-1,1);
+     const threadR=clip(hair29+cloth33),hairR=hair29/Math.max(.001,hair29+cloth33);
+     const orientR=hairR*alignR+(1-hairR)*(.60*Math.abs(alignR)+.25*alignR);
+     const amplitudeR=fiberPowerR2*responseR4*gateR*threadR*(1-skin)*(.38+.62*coherentR)*clip(massR2*invR2);
+     const facetR=.48*slopeR+.35*ridgeR-.24*Math.max(0,-ridgeR);
+     const shineR=.68*orientR+.68*slopeR+.56*ridgeR+.34*Math.max(0,ridgeR)*orientR-.12;
+     key14*=clip(1+amplitudeR*facetR,.45,1.65);
+     spec14*=clip(1+amplitudeR*shineR,.14,2.18);
+     bounceFold7*=clip(1+.22*amplitudeR*Math.min(0,ridgeR),.66,1.22)
+    }
+   }
+  }
+  const hairBL=rearBL*hair29*smooth(.04,.66,shade);
+  if(hairBL>0&&F){
+   const peakBL=Math.max(0,sample(F.maps,F,3),sample(F.maps,F,4),sample(F.maps,F,5))*room*spec14;
+   const strandBL=clip(.70*texture31+.65*atFast(A.surfaceLE[1]),-.42,.42);
+   spec14*=1+hairBL*((1+.32*strandBL)/(1+.34*peakBL)-1)
+  }
   // A scalar exposure correction leaves original RGB and subpixel texture intact.
   const roughLE=roughHD,grainLE=sample(A.surfaceLE,A,1)
   const detailLE=clip(.72+.22*hair29+.15*cloth33-.23*skin,.42,.96);
@@ -5448,7 +5743,7 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
   const occlusionLE=1+Math.min(0,microLE)*(.08+.09*cloth33)*splitMix;
   const visibilityLE=1-clip(shade,0,1)*(.13+.18*person)*(1-.60*smooth(.18,1.2,lit));
   const hit33=smooth(.28,.94,person)*(1-hair29)*smooth(.16,1.9,energy);
-  const hot=hair29*fire31*smooth(.32,2.9,energy+.48*lit);
+  const hot=hair29*fire31*smooth(.32,2.9,energy+.48*lit)*(1-.70*hairBL);
   let max=0,minBeam=Infinity,maxBeam=0;
   for(let c=0;c<3;c++){
    const src=data[i+c],originalLE=decode27[src];
@@ -5479,7 +5774,7 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
    const specGuard9=shadowGuardLE*(.24+.62*roughLE)
    const reflection67=veilLE*(1-specGuard9*(.48+.22*(1-chroma)))/(1+specGuard9*veilLE/budgetLE);
    const diffuseBase=originalLE*correctionLE*(1-remove)+albedo*remove;
-   rgb[c]=bounce*(1-.55*person)*(1-.76*shadowGuardLE)+exposure*(shadow67*fill*(1-remove)*originalLE+diffuseBase*incoming*diffuse67/(1+.22*darkLE*lit)+albedo*remove*Math.max(0,move)*2+reflection67);
+   rgb[c]=bounceFold7*bounce*(1-.55*person)*(1-.76*shadowGuardLE)+exposure*(shadow67*fill*(1-remove)*originalLE+diffuseBase*incoming*diffuse67/(1+.22*darkLE*lit)+albedo*remove*Math.max(0,move)*2+reflection67);
    max=Math.max(max,rgb[c])
   }
   if(layer===11)continue;
@@ -5493,7 +5788,7 @@ function* render34(data,w,top,fullH,A,probe=null,layer=0,tile14=null,asyncG1=fal
   const protect=1-(.68-hit33*(.25*skin+.37*cloth33))*bright;
   const target=max>floor?floor+(compressed-floor)*protect:compressed;
   const safe=target-person*smooth(.55,.98,floor)*.30*Math.max(0,target-floor);
-  const overflow=.24*spill31*hot*smooth(.86,2.85,max)*(.36+.64*smooth(.28,.85,l+.15*texture31));
+  const overflow=.24*spill31*hot*(1-.80*hairBL)*smooth(.86,2.85,max)*(.36+.64*smooth(.28,.85,l+.15*texture31));
   const detail=clip(microLE,-.42,.38)*(.045+.09*hair29+.065*cloth33)*(1-.72*skin)*splitMix;
   const relief=detail*smooth(.28,1.8,lit)*clip(4*(1-safe))*Math.max(0,safe-floor);
   const lightGate=smooth(.015,.70,maxBeam)*smooth(.005,.35,Math.max(0,max-floor))
@@ -5793,7 +6088,7 @@ function refresh(){
 // Render the lighting at preview resolution and add its signed RGB change to the untouched photo.
 function* previewLight8(d,A,direct=false){
  const W=d.width,H=d.height,long=Math.max(W,H);
- if(long<=320||(A.headsCPU3===18&&!draft25)){
+ if(long<=320||!draft25){
   const canPresent=direct&&files?.[0]?.type==='image/jpeg'&&typeof OffscreenCanvas!=='undefined'
   const slot=canPresent?{}:null
   yield* render34(d.data,W,0,H,A,null,0,null,true,null,slot)
@@ -5920,6 +6215,7 @@ drawRig()// }).catch(console.warn);drawRig()
  const indexV=(+$('inspect').value||($('inspect').selectedIndex<0?3:0))
  if(indexV!==3&&$('stage').style){$('stage').style.touchAction='';$('stage').style.cursor=''}
  if(!original&&targetMap){
+  if(indexV===16&&targetMap.base40)return showStudio7(targetMap);
   if(indexV===0&&restoreLightV())return
   if(indexV===13||indexV===14)return inspectV(targetMap,indexV,id??preview256)
  }
@@ -6079,20 +6375,117 @@ async function textureFor15(im){
  while(textureMemo15.length>(ramCPU2>=6?3:1))textureMemo15.shift()
  return value
 }
+// Build the surface prior before extracting normals, intrinsic colour or fiber detail.
+function surfacePriorR3(A,im){
+ const {w,h,maps:m}=A,ade=A.semantic73?.ade,wear=A.semantic73?.wear;
+ const c=document.createElement('canvas');c.width=w;c.height=h;ctx(c).putImageData(im,0,0);
+ const S=analyzeStudio7({w,h,maps:m,base40:c}),p=S.P;
+ const scores=new Float32Array(w*h);
+ const scene=new Float32Array(256).fill(.42),garment=new Float32Array(32).fill(.46);
+ for(const k of [0,2,5,8,14,21,26,27])scene[k]=.04;
+ for(const k of [4,9,17,18,28])scene[k]=.83;
+ for(const k of [1,4,5,6,7,17])garment[k]=.79;
+ for(const k of [3,11,12,13,14,15])garment[k]=.05;
+ garment[2]=1;
+ function guide(seg,lut,x,y,v,isWear){
+  if(!seg?.id||!seg.prob)return v;
+  const j=Math.floor((x+.5)*seg.W/w)+seg.W*Math.floor((y+.5)*seg.H/h),k=seg.id[j];
+  if(isWear?k===0:k===12)return v;
+  return v+((lut[k]??.42)-v)*smooth(.38,.87,seg.prob[j])*.84
+ }
+ const tex=p[0].map((_,j)=>.04*p[0][j]+p[1][j]+.68*p[2][j]+.89*p[3][j]+.15*p[4][j]+.09*p[5][j]);
+ const planes=[tex];
+ for(let i=0;i<w*h;i++){
+  const x=i%w,y=i/w|0,skin=m?.[1]?.[i]||0,hair=m?.[3]?.[i]||0,cloth=m?.[2]?.[i]||0;
+  let v=interpolate(planes,S.w,S.h,w,h,x,y,0);
+  v=guide(ade,scene,x,y,v,false);
+  v=guide(wear,garment,x,y,v,true);
+  v+=(.78-v)*cloth*.68;
+  scores[i]=clip((v+(1-v)*hair)*(1-.98*skin))
+ }
+ c.width=0;
+ return [blur(scores,w,h,1)]
+}
+// Robust local noise estimate on a grid anchored to global image coordinates.
+// The diagonal mixed difference cancels gradual shading and linear ramps.
+function guideImageR3(A,im,top,fullH,colour=false){
+ const {width:w,height:h,data:d}=im,n=w*h,L=new Float32Array(n),out=new Uint8ClampedArray(d);
+ for(let i=0;i<n;i++)L[i]=.2126*d[4*i]+.7152*d[4*i+1]+.0722*d[4*i+2];
+ const stride=12,origin=Math.floor(top/stride),cols=Math.ceil(w/stride)+1,rows=Math.ceil(h/stride)+2;
+ const noise=new Float32Array(cols*rows),hist=new Uint16Array(81);
+ for(let gy=0;gy<rows;gy++)for(let gx=0;gx<cols;gx++){
+  const cx=Math.min(w-1,gx*stride),cy=Math.min(fullH-1,(gy+origin)*stride)-top;
+  hist.fill(0);let count=0;
+  for(let y=Math.max(0,cy-6);y<Math.min(h-1,cy+6);y++)for(let x=Math.max(0,cx-6);x<Math.min(w-1,cx+6);x++){
+   const i=y*w+x;
+   hist[Math.min(80,Math.round(Math.abs(L[i]+L[i+w+1]-L[i+1]-L[i+w])))]++;count++
+  }
+  let k=0,left=count*.42;
+  while(k<80&&(left-=hist[k])>0)k++;
+  noise[gy*cols+gx]=clip(k*.90,.84,23)
+ }
+ const offsets=[1,w,w+1,w-1],mat=A.priorR3;
+ for(let y=1;y<h-1;y++){
+  const gy=(top+y)/stride-origin,row=Math.floor(gy)*cols,fy=gy-Math.floor(gy);
+  for(let x=1;x<w-1;x++){
+   const i=y*w+x,j=i*4,c=L[i],gx=x/stride,t=row+Math.floor(gx),fx=gx-Math.floor(gx);
+   const a=noise[t]+(noise[t+1]-noise[t])*fx,b=noise[t+cols]+(noise[t+cols+1]-noise[t+cols])*fx;
+   const detail=interpolate(mat,A.w,A.h,w,fullH,x,y+top,0);
+   const sigma=(a+(b-a)*fy+.65)*(1.32-.52*detail);
+   let best=1e6,step=1,min=256,max=-1,total=0,sum=0,weight=0,red=0,blue=0;
+   const inv=1/(6*sigma*sigma);
+   for(let r=0;r<4;r++){
+    const off=offsets[r],p=L[i-off],q=L[i+off],u=p-c,v=q-c;
+    min=Math.min(min,p,q);max=Math.max(max,p,q);total+=p+q;
+    const cost=Math.abs(u)+Math.abs(v)+.42*Math.abs(p-q);
+    if(cost<best){best=cost;step=off}
+    const pu=1/(1+u*u*inv),pv=1/(1+v*v*inv);
+    sum+=pu*p+pv*q;weight+=pu+pv;
+    if(colour){
+     red+=pu*(d[j-4*off]-p)+pv*(d[j+4*off]-q);
+     blue+=pu*(d[j-4*off+2]-p)+pv*(d[j+4*off+2]-q)
+    }
+   }
+   const across=step===1?w:step===w?1:step===w+1?w-1:w+1;
+   const contrast=Math.abs(c-.5*(L[i-across]+L[i+across]));
+   const ridge=smooth(1.6,4.8,contrast/sigma)*(1-smooth(1.6,4.6,best/sigma))*detail;
+   const line=.5*(L[i-step]+L[i+step]);
+   const local=(sum+c)/(weight+1);
+   const guided=local+ridge*(.52*c+.48*line-local);
+   const isolated=smooth(1.5,4.5,Math.max(0,min-c,c-max)/sigma)*(1-smooth(3,8,(max-min)/sigma));
+   const drift=guided+(total/8-guided)*isolated-c;
+   const change=drift*(1-.13*detail);
+   let dr=0,db=0;
+   if(colour&&weight>.01){
+    const u=red/weight-(d[j]-c),v=blue/weight-(d[j+2]-c);
+    const scale=(.76-.29*detail)*smooth(.5,4,weight)*(1-smooth(12+sigma*2,36+sigma*5,Math.abs(u)+Math.abs(v)));
+    dr=scale*u;db=scale*v
+   }
+   out[j]+=change+dr;out[j+1]+=change-(.2126*dr+.0722*db)/.7152;out[j+2]+=change+db
+  }
+ }
+ return new ImageData(out,w,h)
+}
+function previewGuideR3(A,data,w,h){
+ const cache=A.previewGuideR3;
+ if(cache?.width===w&&cache.height===h)return cache;
+ return A.previewGuideR3=guideImageR3(A,{data,width:w,height:h},0,h)
+}
+
 async function analyze(b,estimate=false){
  gpuStage1.nextPhoto()
  const startR7=performance.now();for(const k of Object.keys(reportsLE))delete reportsLE[k];
  await step256('准备人物识别',7,13);
  const earlyDepth9=startDepthEarly9(b);
  try{
- const im=paint(b,1280),w=im.width,h=im.height;
+ let im=paint(b,1280);const w=im.width,h=im.height;
  if(logicalCPU2>=12&&ramCPU2>=8)warmDepth6(Math.min(2,maxDepthCPU2))
  const parallelFast=(navigator.hardwareConcurrency||4)>=4&&(navigator.deviceMemory||8)>=4
  const guideFast=estimate?$('guide69').checked:(targetMap?.useGuide69??true)
  const edgeFast=estimate?$('edge61').checked:(targetMap?.useEdge61??true)
  const A={w,h,headsCPU3:+$('headsCPU3').value,levelLE:+$('scaleLE').value,maps:null,useGuide69:guideFast,useEdge61:edgeFast}
  A.times8={};
- const texture8=cpuStage(A,'纹理',()=>textureFor15(im)).then(value=>({value}),error=>({error}));
+
  let releaseFast,sceneFast
  if(parallelFast&&(guideFast||edgeFast)&&partsWeb['ml-ade']){
   const barrier=new Promise(ok=>releaseFast=ok)
@@ -6124,11 +6517,6 @@ async function analyze(b,estimate=false){
    A.semantic73=describe73(priorScene?priorScene.value:await semantic73(b,A),A)
   }catch(err){console.warn('Semantic analysis unavailable',err)}
  }
- const candidate15=textureMemo15.find(e=>e.finish&&e.w===w&&e.h===h&&sameFast(e.data,im.data))
- let early5=multi5&&!candidate15?separate5(im,A.semantic73?.wear):null
- const tex7=await texture8
- if(tex7.error)throw tex7.error
- A.texture=tex7.value;let mat8,reused15=false;
  if(maps){
  maps=A.maps;A.hasPerson=strong64(maps)
  if(A.useEdge61&&A.hasPerson){await step256('Sobel 边缘检测',24,26)
@@ -6136,6 +6524,18 @@ async function analyze(b,estimate=false){
  if(refined)A.maps=maps=refined
  else classicEdgesLE(A,im)}
  excludeFurniture73(A,A.semantic73);maps=A.maps;
+ }
+ await step256('识别表面材质与局部噪声',28,42);
+ A.priorR3=surfacePriorR3(A,im);
+ im=guideImageR3(A,im,0,h,true);
+ await step256('提取连续纹理和纤维走向',42,54);
+ const texture8=cpuStage(A,'纹理',()=>textureFor15(im)).then(value=>({value}),error=>({error}));
+ const candidate15=textureMemo15.find(e=>e.finish&&e.w===w&&e.h===h&&sameFast(e.data,im.data))
+ let early5=multi5&&!candidate15?separate5(im,A.semantic73?.wear):null
+ const tex7=await texture8
+ if(tex7.error)throw tex7.error
+ A.texture=tex7.value;let mat8,reused15=false;
+ if(maps){
  await step256("识别上衣、裙装与腿部",54,58);A.color253=new Float32Array(w*h).map((_,i)=>(im.data[4*i]-im.data[4*i+2])/255);await setup253(A,im)
  reused15=hitSurface15(A)
  if(!reused15&&multi5&&!early5)early5=separate5(im,A.semantic73?.wear)
@@ -6291,7 +6691,7 @@ function update17(){
  $('size17').disabled=fixed;if(fixed)$('size17').value='1';
  $('custom17').hidden=fixed||o.size!=='custom';$('q17').disabled=!loss;
  $('qv17').value=loss?val('q17')+'%':fixed?'保持原文件':'无损封装';
- $('dims17').textContent=(batch17?'首张 ':'')+dims17(img,o).join(' × ')+' 像素保持比例';
+ $('dims17').textContent=(batch17?'首张 ':'')+dims17(img,o).join(' × ')+(fixed?' 像素 · 原文件直出，跳过布光':' 像素 · 按输出尺寸逐像素渲染光影');
  $('hint17').textContent=({original:'复制导入文件，保留相机 RAW 和原始元数据，不应用调整。',dng:'线性 DNG 包含布光结果。由 8 位工作图转换，无法恢复传感器数据。',raw:'无文件头 RGB 16 位小端，线性 sRGB。保留文件名中的尺寸以便重新导入。源工作图为 8 位。'})[o.fmt]||'导出当前布光效果。';
  $('path17').textContent=folder17?'文件夹'+folder17.name+'（自动避开同名文件）':'浏览器下载位置';
  $('folder17').disabled=!window.showDirectoryPicker;
@@ -6415,33 +6815,36 @@ async function save(all,o){
 
  const from=n?79:1;await step256('渲染导出图片',from);
  c.width=w;c.height=h;const g=ctx(c);g.imageSmoothingQuality="high";g.drawImage(b,0,0,w,h);
- const pad=Math.max(16,2*Math.max(3,Math.round(Math.max(w,h)/95))),tile=document.createElement('canvas');tile.width=w;tile.height=256+2*pad;const tc=ctx(tile);
- const micro15=A.headsCPU3===18&&lamps.some(l=>l.on&&l.power)
+ const bandR2=Math.max(1,Math.min(256,Math.floor(1000000/w)));
+ // 8px attention offsets plus texture filters, with margin on both edges.
+ const pad=36,tile=document.createElement('canvas');tile.width=w;tile.height=bandR2+2*pad;const tc=ctx(tile);
+ const micro15=lamps.some(l=>l.on&&l.power)
  // Preserve the original tile coordinates and halo for every texture kernel.
  function prepare15(y){
-  const top=Math.max(0,y-pad),rows=Math.min(h,y+256+pad)-top
+  const top=Math.max(0,y-pad),rows=Math.min(h,y+bandR2+pad)-top
   tc.clearRect(0,0,w,tile.height);tc.imageSmoothingQuality="high";tc.drawImage(b,0,-top,w,h)
   const frame=tc.getImageData(0,0,w,rows)
-  const lo=(y-top)*w,hi=lo+w*Math.min(256,h-y)
-  const tex=micro15&&!(gpuStage1.enabled())?cpuTexture(frame).then(value=>({value}),error=>({error})):null
-  return {frame,lo,hi,tex}
+  const lo=(y-top)*w,hi=lo+w*Math.min(bandR2,h-y)
+  const clean=micro15?guideImageR3(A,frame,top,h):null
+  const tex=micro15&&!(gpuStage1.enabled())?cpuTexture(clean).then(value=>({value}),error=>({error})):null
+  return {frame,lo,hi,tex,clean}
  }
  let pending15=prepare15(0)
- const pipeline15=ramCPU2>=4&&w*(256+2*pad)<2300000
- for(let y=0;y<h;y+=256){
-  const {frame,lo,hi,tex}=pending15
+ const pipeline15=ramCPU2>=4&&w*(bandR2+2*pad)<2300000
+ for(let y=0;y<h;y+=bandR2){
+  const {frame,lo,hi,tex,clean}=pending15
   const result=tex?await tex:null
   if(result?.error)throw result.error
   const micro=result?.value?.map(v=>v.subarray(lo,hi))
-  const more=y+256<h
-  pending15=more&&pipeline15?prepare15(y+256):null
+  const more=y+bandR2<h
+  pending15=more&&pipeline15?prepare15(y+bandR2):null
   const pixels=frame.data.subarray(lo*4,hi*4)
   const slot4=files[n].type==='image/jpeg'&&gpuStage1.enabled()?{export4:true}:null
-  await wait40(render34(pixels,w,y,h,A,null,0,micro,true,micro15&&!tex?{frame,lo,hi}:null,slot4))
+  await wait40(render34(pixels,w,y,h,A,null,0,micro,true,micro15&&!tex?{frame,lo,hi,clean}:null,slot4,{frame,lo,hi,clean}))
   if(slot4?.bitmap){try{g.drawImage(slot4.bitmap,0,y)}finally{slot4.bitmap.close()}}
   else g.putImageData(frame,0,y-lo/w,0,lo/w,w,(hi-lo)/w)
-  if(more&&!pipeline15)pending15=prepare15(y+256)
-  show256(from+(94-from)*Math.min(h,y+256)/h)
+  if(more&&!pipeline15)pending15=prepare15(y+bandR2)
+  show256(from+(94-from)*Math.min(h,y+bandR2)/h)
   await yieldFast()
  }
  gpuStage1.releaseTiles()
@@ -6963,6 +7366,17 @@ SOFTWARE.
   }
  }
  $('sourceV').append(...box.children);
+ $('inspect').add(new Option('材质识别','16'));
+ function probeStudio7(e){
+  if(!raw||busy||original||!targetMap?.base40||$('inspect').value!=='16')return;
+  const rect=$('view').getBoundingClientRect(),s=Math.min(rect.width/raw.width,rect.height/raw.height);
+  const x=(e.clientX-rect.left-rect.width/2)/(s*raw.width)+.5,y=(e.clientY-rect.top-rect.height/2)/(s*raw.height)+.5;
+  if(x<0||x>=1||y<0||y>=1)return;
+  const S=analyzeStudio7(targetMap),i=Math.floor(x*S.w)+S.w*Math.floor(y*S.h),k=labelStudio7(S,i);
+  $('msg').textContent=k<0?'材质不确定 · 局部纹理不足或多种材料混合':'局部估计 · '+namesStudio7[k]+' · 相对权重 '+Math.round(100*S.P[k][i])+'%'
+ }
+ for(const type of ['pointermove','pointerdown'])$('stage').addEventListener(type,probeStudio7,true);
+
 
  $('precision27').selectedIndex=matchMedia('(pointer:coarse)').matches?0:1;
  $('precision27').onchange=refresh;
@@ -7414,4 +7828,6 @@ body #lamps .card14{padding:3px 6px}
  },true)
 })();
 </script><!-- Lite: Xenova/segformer_b0_clothes (mattmdjaga), Google MediaPipe Pose Landmarker Lite float16 v1 -->
-<script>if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)</script></html>
+
+
+</body><script>if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)</script></html>

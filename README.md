@@ -2,9 +2,9 @@
 
 [0.0.2 旧版 / Previous release](https://github.com/xyfzlh/LightEditor/releases/tag/v0.0.2)
 
-当前网页版本：**GPU-7**。渲染支持 WebGPU；浏览器或显卡不支持时会回退到 CPU。首次导入按需下载模型，原片在浏览器本地处理。
+当前网页版本：**GPU-7-Hardness-R7**。渲染支持 WebGPU；浏览器或显卡不支持时会回退到 CPU。首次导入按需下载模型，原片在浏览器本地处理。
 
-Current web build: **GPU-7**, with WebGPU rendering and a CPU fallback. Models are fetched as needed; originals stay in the browser. The older ZIP is unchanged.
+Current web build: **GPU-7-Hardness-R7**, with WebGPU rendering and a CPU fallback. Models are fetched as needed; originals stay in the browser. The older ZIP is unchanged.
 
 [手机与桌面网页版 / Open the web editor](https://xyfzlh.github.io/LightEditor/)
 
