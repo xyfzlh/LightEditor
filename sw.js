@@ -1,4 +1,4 @@
-const version='le-shell-gpu-7-hardness-r7-web'
+const version='le-shell-gpu-newinterface-web'
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()
