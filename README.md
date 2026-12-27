@@ -4,7 +4,7 @@ Windows 11 x64 照片布光工具，可在照片上移动灯光、调整亮度�
 
 [下载安装包](https://github.com/xyfzlh/LightEditor/releases/latest/download/LightEditor-1.2.0-R7-x64-Setup.exe) · [版本与校验值](https://github.com/xyfzlh/LightEditor/releases/latest) · [网页版仓库](https://github.com/xyfzlh/LightEditor-Web)
 
-安装包未签名。请先核对发布页的 SHA-256。源码中的 dist 目录包含构建所需的编辑器和运行库，请保留完整目录结构。
+安装包未签名。源码中的 dist 目录包含构建所需的编辑器和运行库，请保留完整目录结构。
 
 ## 1.2.0 R7
 
