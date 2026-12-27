@@ -1,0 +1,4 @@
+* text=auto
+dist/editor/index.html binary
+*.dll binary
+*.ico binary
